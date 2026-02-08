@@ -1,3 +1,4 @@
+import json
 import logging
 
 from flask import Flask, flash, redirect, render_template, request, url_for
@@ -23,11 +24,24 @@ def create_app(config_class=Config):
     with app.app_context():
         db.create_all()
 
-    # Регистрация маршрутов
+    # Регистрация маршрутов и обработчиков ошибок
     _register_routes(app)
+    _register_error_handlers(app)
 
     logger.info("Приложение запущено")
     return app
+
+
+def _register_error_handlers(app):
+    """Регистрация обработчиков HTTP-ошибок."""
+
+    @app.errorhandler(404)
+    def not_found(e):
+        return render_template("error.html", code=404, message="Страница не найдена"), 404
+
+    @app.errorhandler(500)
+    def internal_error(e):
+        return render_template("error.html", code=500, message="Внутренняя ошибка сервера"), 500
 
 
 def _register_routes(app):
@@ -39,8 +53,6 @@ def _register_routes(app):
 
     @app.route("/stats/<username>/<int:year>")
     def stats(username, year):
-        import json
-
         from achievements import check_achievements
         from discogs_api import sync_collection
         from models import Release, UserGoal
@@ -55,7 +67,13 @@ def _register_routes(app):
             _save_goal(username, year, goal)
 
         # Синхронизируем коллекцию
-        result = sync_collection(username, force_refresh=force_refresh)
+        try:
+            result = sync_collection(username, force_refresh=force_refresh)
+        except Exception:
+            logger.exception("Ошибка при синхронизации коллекции %s", username)
+            flash("Ошибка при загрузке данных из Discogs API", "error")
+            return redirect(url_for("index"))
+
         if result is None:
             flash(f"Не удалось загрузить коллекцию для пользователя {username}", "error")
             return redirect(url_for("index"))
@@ -81,6 +99,17 @@ def _register_routes(app):
         # Получаем цель пользователя
         user_goal = UserGoal.query.filter_by(username=username, year=year).first()
 
+        # Список годов, за которые есть данные (для навигации)
+        available_years = sorted(
+            {
+                r.year_added
+                for r in Release.query.filter_by(username=username)
+                .with_entities(Release.year_added)
+                .distinct()
+            },
+            reverse=True,
+        )
+
         return render_template(
             "stats.html",
             username=username,
@@ -90,6 +119,7 @@ def _register_routes(app):
             heatmap_data=json.dumps(calc.heatmap_data()),
             cover_urls=calc.cover_urls(),
             user_goal=user_goal,
+            available_years=available_years,
         )
 
     @app.route("/refresh/<username>/<int:year>")
@@ -99,7 +129,52 @@ def _register_routes(app):
 
     @app.route("/compare/<username>")
     def compare(username):
-        return render_template("compare.html", username=username)
+        from models import Release
+        from stats_calculator import StatsCalculator
+
+        # Получаем параметры — годы для сравнения
+        year1 = request.args.get("year1", type=int)
+        year2 = request.args.get("year2", type=int)
+
+        # Список доступных годов
+        available_years = sorted(
+            {
+                r.year_added
+                for r in Release.query.filter_by(username=username)
+                .with_entities(Release.year_added)
+                .distinct()
+            },
+            reverse=True,
+        )
+
+        if not available_years:
+            flash(
+                f"Нет данных для пользователя {username}. Сначала загрузите статистику.", "warning"
+            )
+            return redirect(url_for("index"))
+
+        stats1 = None
+        stats2 = None
+
+        if year1:
+            releases1 = Release.query.filter_by(username=username, year_added=year1).all()
+            if releases1:
+                stats1 = StatsCalculator(releases1).get_all_stats()
+
+        if year2:
+            releases2 = Release.query.filter_by(username=username, year_added=year2).all()
+            if releases2:
+                stats2 = StatsCalculator(releases2).get_all_stats()
+
+        return render_template(
+            "compare.html",
+            username=username,
+            available_years=available_years,
+            year1=year1,
+            year2=year2,
+            stats1=stats1,
+            stats2=stats2,
+        )
 
 
 def _save_goal(username, year, target_count):
