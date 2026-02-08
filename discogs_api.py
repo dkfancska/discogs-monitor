@@ -114,6 +114,11 @@ class DiscogsClient:
         url = f"{BASE_URL}/releases/{release_id}"
         return self._request(url)
 
+    def get_marketplace_stats(self, release_id):
+        """Получает рыночную статистику релиза (lowest_price)."""
+        url = f"{BASE_URL}/marketplace/stats/{release_id}"
+        return self._request(url)
+
 
 def parse_release(item, username):
     """Парсит элемент коллекции Discogs в объект Release.
@@ -212,3 +217,43 @@ def sync_collection(username, year=None, force_refresh=False):
     db.session.commit()
     logger.info("Сохранено %d новых релизов для %s", count, username)
     return count
+
+
+def fetch_prices(releases, limit=50):
+    """Подгружает цены для релизов, у которых их ещё нет.
+
+    Обращается к /marketplace/stats/{release_id} для каждого релиза.
+    Ограничен лимитом запросов, чтобы не упереться в rate limit.
+
+    Args:
+        releases: список объектов Release
+        limit: максимальное кол-во запросов за раз
+
+    Returns:
+        кол-во обновлённых цен
+    """
+    need_price = [r for r in releases if r.lowest_price is None]
+    if not need_price:
+        return 0
+
+    client = DiscogsClient()
+    updated = 0
+
+    for release in need_price[:limit]:
+        try:
+            data = client.get_marketplace_stats(release.discogs_id)
+            if data and data.get("lowest_price"):
+                price_val = data["lowest_price"].get("value")
+                if price_val is not None:
+                    release.lowest_price = float(price_val)
+                    updated += 1
+            time.sleep(client.rate_limit_delay)
+        except Exception:
+            logger.debug("Не удалось получить цену для %d", release.discogs_id)
+            continue
+
+    if updated:
+        db.session.commit()
+        logger.info("Обновлено %d цен", updated)
+
+    return updated
