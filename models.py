@@ -1,6 +1,6 @@
 """Модели базы данных для кеширования данных Discogs."""
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 from flask_sqlalchemy import SQLAlchemy
 
@@ -53,7 +53,9 @@ class Achievement(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(200), nullable=False, index=True)
     achievement_type = db.Column(db.String(100), nullable=False)
-    unlocked_date = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(UTC))
+    unlocked_date = db.Column(
+        db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc)
+    )
     year = db.Column(db.Integer, nullable=False)
 
     __table_args__ = (
