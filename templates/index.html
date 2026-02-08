@@ -23,7 +23,8 @@
                         <label for="year" class="form-label">Год</label>
                         <select class="form-select" id="year" name="year" required>
                             <option value="" disabled selected>Выбери год</option>
-                            {% for y in range(2024, 1999, -1) %}
+                            <option value="0">За всё время</option>
+                            {% for y in range(2026, 1999, -1) %}
                             <option value="{{ y }}">{{ y }}</option>
                             {% endfor %}
                         </select>
