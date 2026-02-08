@@ -78,15 +78,15 @@ def _register_routes(app):
             flash(f"Не удалось загрузить коллекцию для пользователя {username}", "error")
             return redirect(url_for("index"))
 
-        # Получаем релизы за выбранный год
-        releases = (
-            Release.query.filter_by(username=username, year_added=year)
-            .order_by(Release.date_added)
-            .all()
-        )
+        # Получаем релизы: year=0 — за всё время, иначе за конкретный год
+        query = Release.query.filter_by(username=username)
+        if year != 0:
+            query = query.filter_by(year_added=year)
+        releases = query.order_by(Release.date_added).all()
 
         if not releases:
-            flash(f"Нет данных за {year} год для пользователя {username}", "warning")
+            label = "за всё время" if year == 0 else f"за {year} год"
+            flash(f"Нет данных {label} для пользователя {username}", "warning")
             return redirect(url_for("index"))
 
         # Подгружаем цены для релизов без них (до 50 за раз)

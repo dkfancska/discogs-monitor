@@ -6,9 +6,11 @@
 <!-- Hero секция -->
 <div class="text-center mb-5" data-aos="fade-down">
     <h1>{{ username }}</h1>
-    <h2 class="text-muted">{{ year }} год в коллекции</h2>
+    <h2 class="text-muted">{{ 'Вся коллекция' if year == 0 else year ~ ' год в коллекции' }}</h2>
     <div class="mt-3">
         {% if available_years %}
+        <a href="{{ url_for('stats', username=username, year=0) }}"
+           class="btn btn-{{ 'primary' if year == 0 else 'outline-primary' }} btn-sm">Всё время</a>
         {% for y in available_years %}
         <a href="{{ url_for('stats', username=username, year=y) }}"
            class="btn btn-{{ 'primary' if y == year else 'outline-primary' }} btn-sm">{{ y }}</a>
