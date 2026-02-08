@@ -214,6 +214,24 @@
     </div>
 </div>
 
+<!-- Достижения -->
+{% if achievements %}
+<div class="stats-section" data-aos="fade-up">
+    <h3>Достижения</h3>
+    <div class="d-flex flex-wrap gap-2">
+        {% for a in achievements %}
+        <div class="achievement-badge {{ '' if a.unlocked else 'locked' }}"
+             title="{{ a.description }}">
+            <span>{{ a.name }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    <p class="text-muted mt-2">
+        Разблокировано: {{ achievements | selectattr('unlocked') | list | length }} / {{ achievements | length }}
+    </p>
+</div>
+{% endif %}
+
 <!-- Галерея обложек -->
 {% if cover_urls %}
 <div class="stats-section" data-aos="fade-up">
