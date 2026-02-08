@@ -8,10 +8,20 @@
     <h1>{{ username }}</h1>
     <h2 class="text-muted">{{ year }} год в коллекции</h2>
     <div class="mt-3">
+        {% if available_years %}
+        {% for y in available_years %}
+        <a href="{{ url_for('stats', username=username, year=y) }}"
+           class="btn btn-{{ 'primary' if y == year else 'outline-primary' }} btn-sm">{{ y }}</a>
+        {% endfor %}
+        <span class="mx-1">|</span>
+        {% endif %}
         <a href="{{ url_for('refresh', username=username, year=year) }}" class="btn btn-outline-secondary btn-sm">
             Обновить данные
         </a>
-        <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-sm">
+        <a href="{{ url_for('compare', username=username) }}" class="btn btn-outline-info btn-sm">
+            Сравнить годы
+        </a>
+        <a href="{{ url_for('index') }}" class="btn btn-outline-dark btn-sm">
             Назад
         </a>
     </div>

@@ -3,13 +3,192 @@
 {% block title %}Сравнение лет — {{ username }}{% endblock %}
 
 {% block content %}
-<div class="text-center mb-5" data-aos="fade-down">
+<div class="text-center mb-4" data-aos="fade-down">
     <h1>Сравнение лет</h1>
     <h2 class="text-muted">{{ username }}</h2>
 </div>
 
-<!-- Сравнительная статистика будет добавлена позже -->
-<div class="alert alert-info text-center">
-    Выберите годы для сравнения
+<!-- Форма выбора годов -->
+<div class="row justify-content-center mb-5">
+    <div class="col-md-6">
+        <form method="get" class="card stat-card p-4">
+            <div class="row g-3">
+                <div class="col">
+                    <label class="form-label">Год 1</label>
+                    <select name="year1" class="form-select" required>
+                        <option value="">Выбери</option>
+                        {% for y in available_years %}
+                        <option value="{{ y }}" {{ 'selected' if y == year1 }}>{{ y }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col">
+                    <label class="form-label">Год 2</label>
+                    <select name="year2" class="form-select" required>
+                        <option value="">Выбери</option>
+                        {% for y in available_years %}
+                        <option value="{{ y }}" {{ 'selected' if y == year2 }}>{{ y }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-auto d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary">Сравнить</button>
+                </div>
+            </div>
+        </form>
+    </div>
 </div>
+
+{% if stats1 and stats2 %}
+<!-- Основные цифры -->
+<div class="row g-4 mb-5" data-aos="fade-up">
+    <div class="col-12">
+        <h3 class="text-center">Основные показатели</h3>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card stat-card p-4 text-center">
+            <h4>{{ year1 }}</h4>
+            <div class="stat-number">{{ stats1.total_count }}</div>
+            <div class="stat-label">Релизов</div>
+            <hr>
+            <div class="row text-center">
+                <div class="col-6">
+                    <strong>{{ stats1.basic.most_active_month }}</strong>
+                    <small class="d-block text-muted">Активный месяц</small>
+                </div>
+                <div class="col-6">
+                    <strong>{{ stats1.streak.days }} дн.</strong>
+                    <small class="d-block text-muted">Макс. streak</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card stat-card p-4 text-center">
+            <h4>{{ year2 }}</h4>
+            <div class="stat-number">{{ stats2.total_count }}</div>
+            <div class="stat-label">Релизов</div>
+            <hr>
+            <div class="row text-center">
+                <div class="col-6">
+                    <strong>{{ stats2.basic.most_active_month }}</strong>
+                    <small class="d-block text-muted">Активный месяц</small>
+                </div>
+                <div class="col-6">
+                    <strong>{{ stats2.streak.days }} дн.</strong>
+                    <small class="d-block text-muted">Макс. streak</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Сравнение по месяцам -->
+<div class="stats-section" data-aos="fade-up">
+    <h3>Помесячное сравнение</h3>
+    <canvas id="compareMonthlyChart" height="120"></canvas>
+</div>
+
+<!-- Топ жанров сравнение -->
+<div class="stats-section" data-aos="fade-up">
+    <div class="row g-4">
+        <div class="col-md-6">
+            <h4>Топ жанров {{ year1 }}</h4>
+            <ul class="list-group">
+                {% for label in stats1.genres.labels %}
+                <li class="list-group-item d-flex justify-content-between">
+                    {{ label }}
+                    <span class="badge bg-primary">{{ stats1.genres.data[loop.index0] }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        <div class="col-md-6">
+            <h4>Топ жанров {{ year2 }}</h4>
+            <ul class="list-group">
+                {% for label in stats2.genres.labels %}
+                <li class="list-group-item d-flex justify-content-between">
+                    {{ label }}
+                    <span class="badge bg-primary">{{ stats2.genres.data[loop.index0] }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+
+<!-- Винтажность -->
+<div class="stats-section" data-aos="fade-up">
+    <h3>Винтажность</h3>
+    <div class="row g-4">
+        <div class="col-md-6">
+            <div class="card stat-card p-3 text-center">
+                <h5>{{ year1 }}</h5>
+                <p>Средний год выпуска: <strong>{{ stats1.vintage.average_year }}</strong></p>
+                <p>Средний возраст: <strong>{{ stats1.vintage.average_age }} лет</strong></p>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card stat-card p-3 text-center">
+                <h5>{{ year2 }}</h5>
+                <p>Средний год выпуска: <strong>{{ stats2.vintage.average_year }}</strong></p>
+                <p>Средний возраст: <strong>{{ stats2.vintage.average_age }} лет</strong></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Ссылки на детальную статистику -->
+<div class="text-center mt-4" data-aos="fade-up">
+    <a href="{{ url_for('stats', username=username, year=year1) }}" class="btn btn-outline-primary">
+        Подробно за {{ year1 }}
+    </a>
+    <a href="{{ url_for('stats', username=username, year=year2) }}" class="btn btn-outline-primary">
+        Подробно за {{ year2 }}
+    </a>
+</div>
+
+{% elif year1 or year2 %}
+<div class="alert alert-warning text-center">
+    Выберите оба года для сравнения.
+</div>
+{% endif %}
+
+<div class="text-center mt-4">
+    <a href="{{ url_for('index') }}" class="btn btn-outline-dark btn-sm">На главную</a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if stats1 and stats2 %}
+<script>
+const COLORS = ['#4361ee', '#f72585'];
+
+new Chart(document.getElementById('compareMonthlyChart'), {
+    type: 'bar',
+    data: {
+        labels: {{ stats1.monthly.labels | tojson }},
+        datasets: [
+            {
+                label: '{{ year1 }}',
+                data: {{ stats1.monthly.data | tojson }},
+                backgroundColor: COLORS[0] + '66',
+                borderColor: COLORS[0],
+                borderWidth: 2
+            },
+            {
+                label: '{{ year2 }}',
+                data: {{ stats2.monthly.data | tojson }},
+                backgroundColor: COLORS[1] + '66',
+                borderColor: COLORS[1],
+                borderWidth: 2
+            }
+        ]
+    },
+    options: { responsive: true }
+});
+</script>
+{% endif %}
 {% endblock %}
