@@ -1,6 +1,6 @@
 import logging
 
-from flask import Flask
+from flask import Flask, flash, redirect, render_template, request, url_for
 
 from config import Config
 
@@ -35,21 +35,70 @@ def _register_routes(app):
 
     @app.route("/")
     def index():
-        from flask import render_template
-
         return render_template("index.html")
 
     @app.route("/stats/<username>/<int:year>")
     def stats(username, year):
-        from flask import render_template
+        from discogs_api import sync_collection
+        from models import Release, UserGoal
 
-        return render_template("stats.html", username=username, year=year)
+        # Проверяем параметр принудительного обновления
+        force_refresh = request.args.get("refresh", "0") == "1"
+        goal = request.args.get("goal", type=int)
+
+        # Сохраняем цель если передана
+        if goal:
+            _save_goal(username, year, goal)
+
+        # Синхронизируем коллекцию
+        result = sync_collection(username, force_refresh=force_refresh)
+        if result is None:
+            flash(f"Не удалось загрузить коллекцию для пользователя {username}", "error")
+            return redirect(url_for("index"))
+
+        # Получаем релизы за выбранный год
+        releases = (
+            Release.query.filter_by(username=username, year_added=year)
+            .order_by(Release.date_added)
+            .all()
+        )
+
+        if not releases:
+            flash(f"Нет данных за {year} год для пользователя {username}", "warning")
+            return redirect(url_for("index"))
+
+        # Получаем цель пользователя
+        user_goal = UserGoal.query.filter_by(username=username, year=year).first()
+
+        return render_template(
+            "stats.html",
+            username=username,
+            year=year,
+            releases=releases,
+            total_count=len(releases),
+            user_goal=user_goal,
+        )
+
+    @app.route("/refresh/<username>/<int:year>")
+    def refresh(username, year):
+        """Принудительное обновление кеша."""
+        return redirect(url_for("stats", username=username, year=year, refresh="1"))
 
     @app.route("/compare/<username>")
     def compare(username):
-        from flask import render_template
-
         return render_template("compare.html", username=username)
+
+
+def _save_goal(username, year, target_count):
+    """Сохраняет или обновляет цель пользователя."""
+    from models import UserGoal, db
+
+    existing = UserGoal.query.filter_by(username=username, year=year).first()
+    if existing:
+        existing.target_count = target_count
+    else:
+        db.session.add(UserGoal(username=username, year=year, target_count=target_count))
+    db.session.commit()
 
 
 if __name__ == "__main__":
