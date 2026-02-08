@@ -41,6 +41,7 @@ def _register_routes(app):
     def stats(username, year):
         import json
 
+        from achievements import check_achievements
         from discogs_api import sync_collection
         from models import Release, UserGoal
         from stats_calculator import StatsCalculator
@@ -74,6 +75,9 @@ def _register_routes(app):
         calc = StatsCalculator(releases)
         all_stats = calc.get_all_stats()
 
+        # Проверяем достижения
+        achievements = check_achievements(releases, all_stats, username, year)
+
         # Получаем цель пользователя
         user_goal = UserGoal.query.filter_by(username=username, year=year).first()
 
@@ -82,6 +86,7 @@ def _register_routes(app):
             username=username,
             year=year,
             stats=all_stats,
+            achievements=achievements,
             heatmap_data=json.dumps(calc.heatmap_data()),
             cover_urls=calc.cover_urls(),
             user_goal=user_goal,
