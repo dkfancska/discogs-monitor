@@ -1,0 +1,129 @@
+"""Тесты для Discogs API клиента."""
+
+from unittest.mock import MagicMock, patch
+
+from discogs_api import DiscogsClient, parse_release
+
+
+class TestParseRelease:
+    def test_basic_parsing(self):
+        """Тест парсинга базовых полей релиза."""
+        item = {
+            "date_added": "2024-03-15T10:30:00-07:00",
+            "basic_information": {
+                "id": 12345,
+                "title": "Test Album",
+                "artists": [{"name": "Test Artist"}],
+                "labels": [{"name": "Test Label"}],
+                "formats": [{"name": "Vinyl"}],
+                "genres": ["Rock"],
+                "styles": ["Indie Rock"],
+                "year": 2020,
+                "cover_image": "https://example.com/cover.jpg",
+                "country": "US",
+                "community": {"have": 150},
+            },
+        }
+
+        release = parse_release(item, "testuser")
+
+        assert release.discogs_id == 12345
+        assert release.title == "Test Album"
+        assert release.artist == "Test Artist"
+        assert release.label == "Test Label"
+        assert release.format_type == "Vinyl"
+        assert release.country == "US"
+        assert release.community_have == 150
+        assert release.username == "testuser"
+        assert release.year_added == 2024
+        assert release.month_added == 3
+
+    def test_multiple_artists(self):
+        """Тест парсинга нескольких артистов."""
+        item = {
+            "date_added": "2024-01-01T00:00:00+00:00",
+            "basic_information": {
+                "id": 1,
+                "title": "Collab",
+                "artists": [{"name": "Artist A"}, {"name": "Artist B"}],
+                "labels": [],
+                "formats": [],
+                "genres": [],
+                "styles": [],
+                "year": 2023,
+                "cover_image": "",
+                "country": "",
+                "community": {},
+            },
+        }
+
+        release = parse_release(item, "user")
+        assert release.artist == "Artist A, Artist B"
+
+    def test_empty_fields(self):
+        """Тест парсинга с пустыми полями."""
+        item = {
+            "date_added": "2024-01-01T00:00:00+00:00",
+            "basic_information": {
+                "id": 1,
+                "title": "Minimal",
+                "artists": [],
+                "labels": [],
+                "formats": [],
+                "genres": [],
+                "styles": [],
+                "year": 0,
+                "cover_image": "",
+                "country": "",
+                "community": {},
+            },
+        }
+
+        release = parse_release(item, "user")
+        assert release.artist == "Unknown"
+        assert release.label == ""
+        assert release.format_type == ""
+        assert release.release_year is None
+
+
+class TestDiscogsClient:
+    @patch("discogs_api.requests.Session")
+    def test_request_success(self, mock_session_cls):
+        """Тест успешного запроса к API."""
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.headers = {"X-Discogs-Ratelimit-Remaining": "50"}
+        mock_response.json.return_value = {"releases": []}
+        mock_response.raise_for_status = MagicMock()
+
+        mock_session = MagicMock()
+        mock_session.get.return_value = mock_response
+        mock_session_cls.return_value = mock_session
+
+        client = DiscogsClient(token="test-token")
+        client.session = mock_session
+
+        result = client.get_collection_items("testuser")
+        assert result == {"releases": []}
+
+    @patch("discogs_api.requests.Session")
+    def test_request_404(self, mock_session_cls):
+        """Тест обработки 404 ошибки."""
+        import requests
+
+        mock_response = MagicMock()
+        mock_response.status_code = 404
+        mock_response.headers = {"X-Discogs-Ratelimit-Remaining": "50"}
+        mock_response.raise_for_status.side_effect = requests.exceptions.HTTPError(
+            response=mock_response
+        )
+
+        mock_session = MagicMock()
+        mock_session.get.return_value = mock_response
+        mock_session_cls.return_value = mock_session
+
+        client = DiscogsClient(token="test-token")
+        client.session = mock_session
+
+        result = client._request("https://api.discogs.com/test")
+        assert result is None
