@@ -39,8 +39,11 @@ def _register_routes(app):
 
     @app.route("/stats/<username>/<int:year>")
     def stats(username, year):
+        import json
+
         from discogs_api import sync_collection
         from models import Release, UserGoal
+        from stats_calculator import StatsCalculator
 
         # Проверяем параметр принудительного обновления
         force_refresh = request.args.get("refresh", "0") == "1"
@@ -67,6 +70,10 @@ def _register_routes(app):
             flash(f"Нет данных за {year} год для пользователя {username}", "warning")
             return redirect(url_for("index"))
 
+        # Вычисляем статистику
+        calc = StatsCalculator(releases)
+        all_stats = calc.get_all_stats()
+
         # Получаем цель пользователя
         user_goal = UserGoal.query.filter_by(username=username, year=year).first()
 
@@ -74,8 +81,9 @@ def _register_routes(app):
             "stats.html",
             username=username,
             year=year,
-            releases=releases,
-            total_count=len(releases),
+            stats=all_stats,
+            heatmap_data=json.dumps(calc.heatmap_data()),
+            cover_urls=calc.cover_urls(),
             user_goal=user_goal,
         )
 

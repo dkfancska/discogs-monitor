@@ -3,13 +3,360 @@
 {% block title %}Статистика {{ username }} за {{ year }}{% endblock %}
 
 {% block content %}
+<!-- Hero секция -->
 <div class="text-center mb-5" data-aos="fade-down">
     <h1>{{ username }}</h1>
-    <h2 class="text-muted">Год коллекционирования: {{ year }}</h2>
+    <h2 class="text-muted">{{ year }} год в коллекции</h2>
+    <div class="mt-3">
+        <a href="{{ url_for('refresh', username=username, year=year) }}" class="btn btn-outline-secondary btn-sm">
+            Обновить данные
+        </a>
+        <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-sm">
+            Назад
+        </a>
+    </div>
 </div>
 
-<!-- Секции статистики будут добавлены в следующих фичах -->
-<div class="alert alert-info text-center">
-    Статистика загружается...
+<!-- Основные цифры -->
+<div class="row g-4 mb-5">
+    <div class="col-md-3 col-6" data-aos="zoom-in" data-aos-delay="0">
+        <div class="card stat-card text-center p-3">
+            <div class="stat-number">{{ stats.total_count }}</div>
+            <div class="stat-label">Релизов добавлено</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6" data-aos="zoom-in" data-aos-delay="100">
+        <div class="card stat-card text-center p-3">
+            <div class="stat-number">{{ stats.basic.most_active_month_count }}</div>
+            <div class="stat-label">{{ stats.basic.most_active_month }}</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6" data-aos="zoom-in" data-aos-delay="200">
+        <div class="card stat-card text-center p-3">
+            <div class="stat-number">{{ stats.streak.days }}</div>
+            <div class="stat-label">Дней подряд (streak)</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6" data-aos="zoom-in" data-aos-delay="300">
+        <div class="card stat-card text-center p-3">
+            <div class="stat-number">{{ stats.vintage.average_age }}</div>
+            <div class="stat-label">Средний возраст (лет)</div>
+        </div>
+    </div>
 </div>
+
+{% if user_goal %}
+<!-- Прогресс цели -->
+<div class="stats-section" data-aos="fade-up">
+    <h3>Цель на год</h3>
+    {% set progress = (stats.total_count / user_goal.target_count * 100) | round(1) %}
+    {% set progress_capped = [progress, 100] | min %}
+    <div class="progress" style="height: 30px;">
+        <div class="progress-bar bg-{{ 'success' if progress >= 100 else 'primary' }}"
+             style="width: {{ progress_capped }}%">
+            {{ stats.total_count }} / {{ user_goal.target_count }} ({{ progress }}%)
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Первый и последний релиз -->
+<div class="stats-section" data-aos="fade-up">
+    <h3>Первый и последний релиз года</h3>
+    <div class="row g-4">
+        <div class="col-md-6">
+            <div class="card stat-card p-3">
+                <div class="row g-0 align-items-center">
+                    {% if stats.basic.first_release.cover_url %}
+                    <div class="col-4">
+                        <img src="{{ stats.basic.first_release.cover_url }}" class="img-fluid rounded" alt="Обложка" loading="lazy">
+                    </div>
+                    {% endif %}
+                    <div class="col">
+                        <div class="card-body">
+                            <h6 class="text-muted">Первый релиз</h6>
+                            <h5>{{ stats.basic.first_release.artist }}</h5>
+                            <p class="mb-1">{{ stats.basic.first_release.title }}</p>
+                            <small class="text-muted">{{ stats.basic.first_release.date }}</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card stat-card p-3">
+                <div class="row g-0 align-items-center">
+                    {% if stats.basic.last_release.cover_url %}
+                    <div class="col-4">
+                        <img src="{{ stats.basic.last_release.cover_url }}" class="img-fluid rounded" alt="Обложка" loading="lazy">
+                    </div>
+                    {% endif %}
+                    <div class="col">
+                        <div class="card-body">
+                            <h6 class="text-muted">Последний релиз</h6>
+                            <h5>{{ stats.basic.last_release.artist }}</h5>
+                            <p class="mb-1">{{ stats.basic.last_release.title }}</p>
+                            <small class="text-muted">{{ stats.basic.last_release.date }}</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Timeline по месяцам -->
+<div class="stats-section" data-aos="fade-up">
+    <h3>Добавления по месяцам</h3>
+    <canvas id="monthlyChart" height="100"></canvas>
+</div>
+
+<!-- Жанры и форматы -->
+<div class="stats-section" data-aos="fade-up">
+    <div class="row g-4">
+        <div class="col-md-6">
+            <h3>Топ жанров</h3>
+            <canvas id="genreChart" height="200"></canvas>
+        </div>
+        <div class="col-md-6">
+            <h3>Форматы</h3>
+            <canvas id="formatChart" height="200"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Топ артистов и лейблов -->
+<div class="stats-section" data-aos="fade-up">
+    <div class="row g-4">
+        <div class="col-md-6">
+            <h3>Топ-10 артистов</h3>
+            <canvas id="artistChart" height="250"></canvas>
+        </div>
+        <div class="col-md-6">
+            <h3>Топ-10 лейблов</h3>
+            <canvas id="labelChart" height="250"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Десятилетия -->
+<div class="stats-section" data-aos="fade-up">
+    <h3>По десятилетиям выпуска</h3>
+    <canvas id="decadeChart" height="100"></canvas>
+</div>
+
+<!-- День недели и страны -->
+<div class="stats-section" data-aos="fade-up">
+    <div class="row g-4">
+        <div class="col-md-6">
+            <h3>Активность по дням недели</h3>
+            <p class="text-muted">Самый активный день: {{ stats.weekdays.most_active }}</p>
+            <canvas id="weekdayChart" height="200"></canvas>
+        </div>
+        <div class="col-md-6">
+            <h3>Страны происхождения</h3>
+            <canvas id="countryChart" height="200"></canvas>
+        </div>
+    </div>
+</div>
+
+{% if stats.rarest %}
+<!-- Самая редкая находка -->
+<div class="stats-section" data-aos="fade-up">
+    <h3>Самая редкая находка</h3>
+    <div class="card stat-card p-3" style="max-width: 500px;">
+        <div class="row g-0 align-items-center">
+            {% if stats.rarest.cover_url %}
+            <div class="col-4">
+                <img src="{{ stats.rarest.cover_url }}" class="img-fluid rounded" alt="Обложка" loading="lazy">
+            </div>
+            {% endif %}
+            <div class="col">
+                <div class="card-body">
+                    <h5>{{ stats.rarest.artist }}</h5>
+                    <p class="mb-1">{{ stats.rarest.title }}</p>
+                    <small class="text-muted">{{ stats.rarest.copies }} копий в Discogs</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Винтажность -->
+<div class="stats-section" data-aos="fade-up">
+    <h3>Винтажность коллекции</h3>
+    <div class="row g-3">
+        <div class="col-md-3 col-6">
+            <div class="card stat-card text-center p-3">
+                <div class="stat-number" style="font-size: 2rem;">{{ stats.vintage.average_year }}</div>
+                <div class="stat-label">Средний год выпуска</div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card stat-card text-center p-3">
+                <div class="stat-number" style="font-size: 2rem;">{{ stats.vintage.median_year }}</div>
+                <div class="stat-label">Медианный год</div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card stat-card text-center p-3">
+                <div class="stat-number" style="font-size: 2rem;">{{ stats.vintage.oldest }}</div>
+                <div class="stat-label">Самый старый</div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card stat-card text-center p-3">
+                <div class="stat-number" style="font-size: 2rem;">{{ stats.vintage.newest }}</div>
+                <div class="stat-label">Самый новый</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Галерея обложек -->
+{% if cover_urls %}
+<div class="stats-section" data-aos="fade-up">
+    <h3>Обложки года</h3>
+    <div class="cover-grid">
+        {% for url in cover_urls[:60] %}
+        <img src="{{ url }}" alt="Обложка" loading="lazy">
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Цвета для графиков
+const COLORS = [
+    '#4361ee', '#3f37c9', '#f72585', '#7209b7', '#560bad',
+    '#480ca8', '#3a0ca3', '#4cc9f0', '#4895ef', '#4361ee'
+];
+const COLORS_ALPHA = COLORS.map(c => c + '33');
+
+// Timeline по месяцам
+new Chart(document.getElementById('monthlyChart'), {
+    type: 'bar',
+    data: {
+        labels: {{ stats.monthly.labels | tojson }},
+        datasets: [{
+            label: 'Добавлено',
+            data: {{ stats.monthly.data | tojson }},
+            backgroundColor: COLORS_ALPHA[0],
+            borderColor: COLORS[0],
+            borderWidth: 2
+        }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } } }
+});
+
+// Жанры (pie chart)
+new Chart(document.getElementById('genreChart'), {
+    type: 'doughnut',
+    data: {
+        labels: {{ stats.genres.labels | tojson }},
+        datasets: [{
+            data: {{ stats.genres.data | tojson }},
+            backgroundColor: COLORS.slice(0, {{ stats.genres.labels | length }})
+        }]
+    },
+    options: { responsive: true }
+});
+
+// Форматы (pie chart)
+new Chart(document.getElementById('formatChart'), {
+    type: 'doughnut',
+    data: {
+        labels: {{ stats.formats.labels | tojson }},
+        datasets: [{
+            data: {{ stats.formats.data | tojson }},
+            backgroundColor: COLORS.slice(0, {{ stats.formats.labels | length }})
+        }]
+    },
+    options: { responsive: true }
+});
+
+// Топ артистов (horizontal bar)
+new Chart(document.getElementById('artistChart'), {
+    type: 'bar',
+    data: {
+        labels: {{ stats.top_artists.labels | tojson }},
+        datasets: [{
+            label: 'Релизов',
+            data: {{ stats.top_artists.data | tojson }},
+            backgroundColor: COLORS_ALPHA[0],
+            borderColor: COLORS[0],
+            borderWidth: 2
+        }]
+    },
+    options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } } }
+});
+
+// Топ лейблов (horizontal bar)
+new Chart(document.getElementById('labelChart'), {
+    type: 'bar',
+    data: {
+        labels: {{ stats.top_labels.labels | tojson }},
+        datasets: [{
+            label: 'Релизов',
+            data: {{ stats.top_labels.data | tojson }},
+            backgroundColor: COLORS_ALPHA[2],
+            borderColor: COLORS[2],
+            borderWidth: 2
+        }]
+    },
+    options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } } }
+});
+
+// Десятилетия
+new Chart(document.getElementById('decadeChart'), {
+    type: 'bar',
+    data: {
+        labels: {{ stats.decades.labels | tojson }},
+        datasets: [{
+            label: 'Релизов',
+            data: {{ stats.decades.data | tojson }},
+            backgroundColor: COLORS_ALPHA[3],
+            borderColor: COLORS[3],
+            borderWidth: 2
+        }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } } }
+});
+
+// День недели
+new Chart(document.getElementById('weekdayChart'), {
+    type: 'bar',
+    data: {
+        labels: {{ stats.weekdays.labels | tojson }},
+        datasets: [{
+            label: 'Добавлено',
+            data: {{ stats.weekdays.data | tojson }},
+            backgroundColor: COLORS_ALPHA[4],
+            borderColor: COLORS[4],
+            borderWidth: 2
+        }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } } }
+});
+
+// Страны (horizontal bar)
+new Chart(document.getElementById('countryChart'), {
+    type: 'bar',
+    data: {
+        labels: {{ stats.countries.labels | tojson }},
+        datasets: [{
+            label: 'Релизов',
+            data: {{ stats.countries.data | tojson }},
+            backgroundColor: COLORS_ALPHA[1],
+            borderColor: COLORS[1],
+            borderWidth: 2
+        }]
+    },
+    options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } } }
+});
+</script>
 {% endblock %}
