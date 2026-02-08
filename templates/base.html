@@ -18,6 +18,7 @@
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
         <div class="container">
             <a class="navbar-brand" href="/">Discogs Year in Review</a>
+            <button class="theme-toggle" onclick="toggleTheme()" id="themeBtn">Dark</button>
         </div>
     </nav>
 
@@ -49,6 +50,25 @@
     <!-- AOS -->
     <script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
     <script>AOS.init();</script>
+    <script>
+    function toggleTheme() {
+        const html = document.documentElement;
+        const current = html.getAttribute('data-theme');
+        const next = current === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-theme', next);
+        localStorage.setItem('theme', next);
+        document.getElementById('themeBtn').textContent = next === 'dark' ? 'Light' : 'Dark';
+    }
+    // Восстановление темы из localStorage
+    (function() {
+        const saved = localStorage.getItem('theme');
+        if (saved) {
+            document.documentElement.setAttribute('data-theme', saved);
+            const btn = document.getElementById('themeBtn');
+            if (btn) btn.textContent = saved === 'dark' ? 'Light' : 'Dark';
+        }
+    })();
+    </script>
 
     {% block scripts %}{% endblock %}
 </body>
