@@ -242,6 +242,22 @@
 </div>
 {% endif %}
 
+<!-- Цветовая палитра года -->
+{% if dominant_colors %}
+<div class="stats-section" data-aos="fade-up">
+    <h3>Цветовая палитра года</h3>
+    <p class="text-muted">Доминирующие цвета обложек вашей коллекции</p>
+    <div class="d-flex gap-3 flex-wrap">
+        {% for color in dominant_colors %}
+        <div class="text-center">
+            <div style="width: 80px; height: 80px; background-color: {{ color.hex }}; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.15);"></div>
+            <small class="text-muted mt-1 d-block">{{ color.hex }}</small>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
 <!-- Галерея обложек -->
 {% if cover_urls %}
 <div class="stats-section" data-aos="fade-up">

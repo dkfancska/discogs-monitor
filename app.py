@@ -96,6 +96,17 @@ def _register_routes(app):
         # Проверяем достижения
         achievements = check_achievements(releases, all_stats, username, year)
 
+        # Анализ цветов обложек (асинхронно не блокируем, ловим ошибки)
+        dominant_colors = []
+        try:
+            from image_analyzer import get_dominant_colors
+
+            cover_list = calc.cover_urls()
+            if cover_list:
+                dominant_colors = get_dominant_colors(cover_list)
+        except Exception:
+            logger.debug("Не удалось проанализировать цвета обложек")
+
         # Получаем цель пользователя
         user_goal = UserGoal.query.filter_by(username=username, year=year).first()
 
@@ -118,6 +129,7 @@ def _register_routes(app):
             achievements=achievements,
             heatmap_data=json.dumps(calc.heatmap_data()),
             cover_urls=calc.cover_urls(),
+            dominant_colors=dominant_colors,
             user_goal=user_goal,
             available_years=available_years,
         )
