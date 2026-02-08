@@ -54,7 +54,7 @@ def _register_routes(app):
     @app.route("/stats/<username>/<int:year>")
     def stats(username, year):
         from achievements import check_achievements
-        from discogs_api import sync_collection
+        from discogs_api import fetch_prices, sync_collection
         from models import Release, UserGoal
         from stats_calculator import StatsCalculator
 
@@ -88,6 +88,12 @@ def _register_routes(app):
         if not releases:
             flash(f"Нет данных за {year} год для пользователя {username}", "warning")
             return redirect(url_for("index"))
+
+        # Подгружаем цены для релизов без них (до 50 за раз)
+        try:
+            fetch_prices(releases, limit=50)
+        except Exception:
+            logger.debug("Не удалось загрузить цены")
 
         # Вычисляем статистику
         calc = StatsCalculator(releases)
@@ -203,4 +209,4 @@ def _save_goal(username, year, target_count):
 
 if __name__ == "__main__":
     app = create_app()
-    app.run(debug=True)
+    app.run(port=5008, debug=True)

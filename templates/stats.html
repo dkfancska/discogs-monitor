@@ -224,6 +224,83 @@
     </div>
 </div>
 
+<!-- Цены -->
+{% if stats.prices %}
+<div class="stats-section" data-aos="fade-up">
+    <h3>Рыночная стоимость</h3>
+
+    <!-- Общие цифры -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3 col-6">
+            <div class="card stat-card text-center p-3">
+                <div class="stat-number" style="font-size: 2rem;">${{ stats.prices.total }}</div>
+                <div class="stat-label">Потрачено за год</div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card stat-card text-center p-3">
+                <div class="stat-number" style="font-size: 2rem;">${{ stats.prices.average }}</div>
+                <div class="stat-label">Средняя цена</div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card stat-card text-center p-3">
+                <div class="stat-number" style="font-size: 2rem;">${{ stats.prices.median }}</div>
+                <div class="stat-label">Медианная цена</div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card stat-card text-center p-3">
+                <div class="stat-number" style="font-size: 2rem;">{{ stats.prices.count }}</div>
+                <div class="stat-label">С ценой</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Самый дорогой и дешёвый -->
+    <div class="row g-4">
+        <div class="col-md-6">
+            <div class="card stat-card p-3">
+                <div class="row g-0 align-items-center">
+                    {% if stats.prices.most_expensive.cover_url %}
+                    <div class="col-4">
+                        <img src="{{ stats.prices.most_expensive.cover_url }}" class="img-fluid rounded" alt="Обложка" loading="lazy">
+                    </div>
+                    {% endif %}
+                    <div class="col">
+                        <div class="card-body">
+                            <h6 class="text-muted">Самый дорогой</h6>
+                            <h5>{{ stats.prices.most_expensive.artist }}</h5>
+                            <p class="mb-1">{{ stats.prices.most_expensive.title }}</p>
+                            <span class="badge bg-danger fs-6">${{ stats.prices.most_expensive.price }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card stat-card p-3">
+                <div class="row g-0 align-items-center">
+                    {% if stats.prices.cheapest.cover_url %}
+                    <div class="col-4">
+                        <img src="{{ stats.prices.cheapest.cover_url }}" class="img-fluid rounded" alt="Обложка" loading="lazy">
+                    </div>
+                    {% endif %}
+                    <div class="col">
+                        <div class="card-body">
+                            <h6 class="text-muted">Самый дешёвый</h6>
+                            <h5>{{ stats.prices.cheapest.artist }}</h5>
+                            <p class="mb-1">{{ stats.prices.cheapest.title }}</p>
+                            <span class="badge bg-success fs-6">${{ stats.prices.cheapest.price }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <!-- Достижения -->
 {% if achievements %}
 <div class="stats-section" data-aos="fade-up">

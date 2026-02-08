@@ -241,18 +241,34 @@ class StatsCalculator:
         }
 
     def price_stats(self):
-        """Статистика по ценам."""
-        prices = [r.lowest_price for r in self.releases if r.lowest_price and r.lowest_price > 0]
-        if not prices:
+        """Статистика по ценам: средняя, медиана, общая, самый дорогой/дешёвый."""
+        priced = [r for r in self.releases if r.lowest_price and r.lowest_price > 0]
+        if not priced:
             return None
 
+        prices = [r.lowest_price for r in priced]
         sorted_prices = sorted(prices)
+
+        cheapest = min(priced, key=lambda r: r.lowest_price)
+        most_expensive = max(priced, key=lambda r: r.lowest_price)
+
         return {
+            "count": len(priced),
             "average": round(sum(prices) / len(prices), 2),
             "median": sorted_prices[len(sorted_prices) // 2],
             "total": round(sum(prices), 2),
-            "min": min(prices),
-            "max": max(prices),
+            "cheapest": {
+                "title": cheapest.title,
+                "artist": cheapest.artist,
+                "price": cheapest.lowest_price,
+                "cover_url": cheapest.cover_url,
+            },
+            "most_expensive": {
+                "title": most_expensive.title,
+                "artist": most_expensive.artist,
+                "price": most_expensive.lowest_price,
+                "cover_url": most_expensive.cover_url,
+            },
         }
 
     def heatmap_data(self):
