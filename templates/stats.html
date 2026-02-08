@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Статистика {{ username }} за {{ year }}{% endblock %}
+
+{% block content %}
+<div class="text-center mb-5" data-aos="fade-down">
+    <h1>{{ username }}</h1>
+    <h2 class="text-muted">Год коллекционирования: {{ year }}</h2>
+</div>
+
+<!-- Секции статистики будут добавлены в следующих фичах -->
+<div class="alert alert-info text-center">
+    Статистика загружается...
+</div>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Discogs Year in Review{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-6">
+        <div class="card shadow" data-aos="fade-up">
+            <div class="card-body p-4">
+                <h1 class="card-title text-center mb-4">Discogs Year in Review</h1>
+                <p class="text-muted text-center mb-4">
+                    Узнай статистику своей коллекции за год
+                </p>
+
+                <form action="/stats" method="get" id="reviewForm">
+                    <div class="mb-3">
+                        <label for="username" class="form-label">Discogs Username</label>
+                        <input type="text" class="form-control" id="username" name="username"
+                               placeholder="Введи свой username" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="year" class="form-label">Год</label>
+                        <select class="form-select" id="year" name="year" required>
+                            <option value="" disabled selected>Выбери год</option>
+                            {% for y in range(2024, 1999, -1) %}
+                            <option value="{{ y }}">{{ y }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="goal" class="form-label">Цель на год (необязательно)</label>
+                        <input type="number" class="form-control" id="goal" name="goal"
+                               placeholder="Количество релизов" min="1">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">
+                        Показать статистику
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('reviewForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const username = document.getElementById('username').value;
+    const year = document.getElementById('year').value;
+    const goal = document.getElementById('goal').value;
+    let url = `/stats/${username}/${year}`;
+    if (goal) url += `?goal=${goal}`;
+    window.location.href = url;
+});
+</script>
+{% endblock %}
