@@ -56,6 +56,7 @@ class StatsCalculator:
             "monthly": self.monthly_stats(),
             "genres": self.genre_stats(),
             "top_artists": self.top_artists(limit=10),
+            "top_artists_visual": self.top_artists_with_covers(limit=6),
             "top_labels": self.top_labels(limit=10),
             "decades": self.decade_stats(),
             "countries": self.country_stats(),
@@ -65,6 +66,7 @@ class StatsCalculator:
             "rarest": self.rarest_release(),
             "vintage": self.vintage_stats(),
             "prices": self.price_stats(),
+            "monthly_releases": self.monthly_releases_with_covers(),
         }
 
     def basic_stats(self):
@@ -127,6 +129,39 @@ class StatsCalculator:
         artist_counts = Counter(r.artist for r in self.releases)
         top = artist_counts.most_common(limit)
         return {"labels": [a for a, _ in top], "data": [c for _, c in top]}
+
+    def top_artists_with_covers(self, limit=6):
+        """Топ артистов с обложкой-представителем для визуальной сетки."""
+        artist_counts = Counter(r.artist for r in self.releases)
+        top = artist_counts.most_common(limit)
+
+        result = []
+        for artist_name, count in top:
+            # Берём первый релиз с обложкой как представителя
+            cover = None
+            for r in self.releases:
+                if r.artist == artist_name and r.cover_url:
+                    cover = r.cover_url
+                    break
+            result.append({"name": artist_name, "count": count, "cover_url": cover})
+        return result
+
+    def monthly_releases_with_covers(self):
+        """Релизы по месяцам с обложками для визуализации."""
+        from collections import defaultdict
+
+        monthly = defaultdict(list)
+        for r in self.releases:
+            if r.cover_url:
+                monthly[r.month_added].append(
+                    {"title": r.title, "artist": r.artist, "cover_url": r.cover_url}
+                )
+
+        result = {}
+        for m in range(1, 13):
+            releases = monthly.get(m, [])
+            result[MONTH_NAMES[m]] = releases
+        return result
 
     def top_labels(self, limit=10):
         """Топ лейблов по количеству релизов."""

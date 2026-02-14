@@ -14,3 +14,4 @@ env/
 instance/
 .coverage
 htmlcov/
+static/cache/

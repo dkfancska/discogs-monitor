@@ -232,7 +232,7 @@ def fetch_prices(releases, limit=50):
     Returns:
         кол-во обновлённых цен
     """
-    need_price = [r for r in releases if r.lowest_price is None]
+    need_price = [r for r in releases if r.lowest_price is None and not r.is_manual_price]
     if not need_price:
         return 0
 
