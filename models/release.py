@@ -9,15 +9,9 @@ class Release(db.Model):
     __tablename__ = "releases"
 
     id = db.Column(db.Integer, primary_key=True)
-    discogs_id = db.Column(db.Integer, nullable=False)
+    discogs_id = db.Column(db.Integer, unique=True, nullable=False)
     title = db.Column(db.String(500), nullable=False)
     artist = db.Column(db.String(500), nullable=False)
-
-    # Дата добавления в коллекцию
-    date_added = db.Column(db.DateTime, nullable=False)
-    year_added = db.Column(db.Integer, nullable=False, index=True)
-    month_added = db.Column(db.Integer, nullable=False)
-    day_of_week_added = db.Column(db.Integer, nullable=False)  # 0=пн, 6=вс
 
     # Информация о релизе
     release_year = db.Column(db.Integer)
@@ -28,15 +22,14 @@ class Release(db.Model):
 
     # Статистика и медиа
     community_have = db.Column(db.Integer)  # кол-во копий в Discogs
-    lowest_price = db.Column(db.Float)
-    is_manual_price = db.Column(db.Boolean, default=False, nullable=False, server_default="0")
     cover_url = db.Column(db.String(1000))
 
-    # Привязка к пользователю
-    username = db.Column(db.String(200), nullable=False, index=True)
+    # Связь с мастер-релизом
+    master_release_id = db.Column(db.Integer, db.ForeignKey("master_releases.id"), nullable=True)
+    master_release = db.relationship("MasterRelease", back_populates="releases")
 
-    # Уникальность: один релиз на пользователя
-    __table_args__ = (db.UniqueConstraint("discogs_id", "username", name="uq_release_user"),)
+    # Связь с пользователями
+    user_releases = db.relationship("UserRelease", back_populates="release", lazy="select")
 
     def __repr__(self):
         return f"<Release {self.artist} - {self.title}>"

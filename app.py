@@ -17,13 +17,156 @@ def _run_migrations(db):
     from sqlalchemy import inspect, text
 
     inspector = inspect(db.engine)
-    columns = [c["name"] for c in inspector.get_columns("releases")]
-    if "is_manual_price" not in columns:
-        db.session.execute(
-            text("ALTER TABLE releases ADD COLUMN is_manual_price BOOLEAN NOT NULL DEFAULT 0")
-        )
-        db.session.commit()
-        logger.info("Миграция: добавлено поле is_manual_price в releases")
+    tables = inspector.get_table_names()
+
+    # Миграция: декомпозиция Release → Release + MasterRelease + UserRelease
+    if "releases" in tables:
+        columns = [c["name"] for c in inspector.get_columns("releases")]
+
+        # Старая схема содержит username — нужна миграция
+        if "username" in columns:
+            logger.info("Миграция: декомпозиция Release → Release + MasterRelease + UserRelease")
+
+            # db.create_all() мог создать пустые таблицы — удаляем перед миграцией
+            for tbl in ("user_releases", "master_releases"):
+                if tbl in tables:
+                    db.session.execute(text(f"DROP TABLE {tbl}"))
+
+            # 1. Создать таблицу master_releases
+            db.session.execute(
+                text(
+                    """
+                    CREATE TABLE IF NOT EXISTS master_releases (
+                        id INTEGER PRIMARY KEY,
+                        discogs_master_id INTEGER UNIQUE NOT NULL,
+                        title VARCHAR(500) NOT NULL,
+                        artist VARCHAR(500) NOT NULL
+                    )
+                """
+                )
+            )
+
+            # 2. Создать таблицу user_releases из данных старой releases
+            db.session.execute(
+                text(
+                    """
+                    CREATE TABLE user_releases (
+                        id INTEGER PRIMARY KEY,
+                        username VARCHAR(200) NOT NULL,
+                        release_id INTEGER,
+                        date_added DATETIME NOT NULL,
+                        year_added INTEGER NOT NULL,
+                        month_added INTEGER NOT NULL,
+                        day_of_week_added INTEGER NOT NULL,
+                        lowest_price FLOAT,
+                        is_manual_price BOOLEAN NOT NULL DEFAULT 0,
+                        UNIQUE(release_id, username)
+                    )
+                """
+                )
+            )
+            db.session.execute(
+                text("CREATE INDEX ix_user_releases_username ON user_releases(username)")
+            )
+            db.session.execute(
+                text("CREATE INDEX ix_user_releases_year_added ON user_releases(year_added)")
+            )
+
+            # 3. Дедупликация: оставляем MIN(id) для каждого discogs_id
+            # Вставляем user_releases с временным release_id = старый id
+            has_manual = "is_manual_price" in columns
+            if has_manual:
+                db.session.execute(
+                    text(
+                        """
+                        INSERT INTO user_releases
+                            (username, release_id, date_added, year_added,
+                             month_added, day_of_week_added, lowest_price, is_manual_price)
+                        SELECT username, id, date_added, year_added,
+                               month_added, day_of_week_added, lowest_price, is_manual_price
+                        FROM releases
+                    """
+                    )
+                )
+            else:
+                db.session.execute(
+                    text(
+                        """
+                        INSERT INTO user_releases
+                            (username, release_id, date_added, year_added,
+                             month_added, day_of_week_added, lowest_price, is_manual_price)
+                        SELECT username, id, date_added, year_added,
+                               month_added, day_of_week_added, lowest_price, 0
+                        FROM releases
+                    """
+                    )
+                )
+
+            # 4. Пересоздать releases без user-полей (SQLite не умеет DROP COLUMN)
+            db.session.execute(text("ALTER TABLE releases RENAME TO releases_old"))
+            db.session.execute(
+                text(
+                    """
+                    CREATE TABLE releases (
+                        id INTEGER PRIMARY KEY,
+                        discogs_id INTEGER UNIQUE NOT NULL,
+                        title VARCHAR(500) NOT NULL,
+                        artist VARCHAR(500) NOT NULL,
+                        release_year INTEGER,
+                        genres TEXT,
+                        label VARCHAR(500),
+                        format_type VARCHAR(100),
+                        country VARCHAR(200),
+                        community_have INTEGER,
+                        cover_url VARCHAR(1000),
+                        master_release_id INTEGER REFERENCES master_releases(id)
+                    )
+                """
+                )
+            )
+
+            # 5. Копируем уникальные релизы (дедупликация по discogs_id)
+            db.session.execute(
+                text(
+                    """
+                    INSERT INTO releases
+                        (id, discogs_id, title, artist, release_year, genres,
+                         label, format_type, country, community_have, cover_url)
+                    SELECT MIN(id), discogs_id, title, artist, release_year, genres,
+                           label, format_type, country, community_have, cover_url
+                    FROM releases_old
+                    GROUP BY discogs_id
+                """
+                )
+            )
+
+            # 6. Обновить FK в user_releases: старый id → новый id (MIN)
+            db.session.execute(
+                text(
+                    """
+                    UPDATE user_releases
+                    SET release_id = (
+                        SELECT r.id FROM releases r
+                        JOIN releases_old ro ON ro.discogs_id = r.discogs_id
+                        WHERE ro.id = user_releases.release_id
+                    )
+                """
+                )
+            )
+
+            # 7. Удалить старую таблицу
+            db.session.execute(text("DROP TABLE releases_old"))
+
+            db.session.commit()
+            logger.info("Миграция завершена")
+
+    # Миграция: добавление year в master_releases
+    if "master_releases" in tables:
+        mr_columns = [c["name"] for c in inspector.get_columns("master_releases")]
+        if "year" not in mr_columns:
+            db.session.execute(text("ALTER TABLE master_releases ADD COLUMN year INTEGER"))
+            db.session.commit()
+            logger.info("Миграция: добавлено поле year в master_releases")
 
 
 def create_app(config_class=Config):
@@ -71,7 +214,7 @@ def _register_routes(app):
         from achievements import check_achievements
         from discogs_api import fetch_prices, sync_collection
         from image_analyzer import cache_covers, get_cached_cover_url, get_dominant_colors
-        from models import CachedResult, Release, UserGoal, db
+        from models import CachedResult, UserGoal, UserRelease, db
         from stats_calculator import StatsCalculator
 
         # Проверяем параметр принудительного обновления
@@ -95,10 +238,10 @@ def _register_routes(app):
             return redirect(url_for("index"))
 
         # Получаем релизы: year=0 — за всё время, иначе за конкретный год
-        query = Release.query.filter_by(username=username)
+        query = UserRelease.query.filter_by(username=username)
         if year != 0:
             query = query.filter_by(year_added=year)
-        releases = query.order_by(Release.date_added).all()
+        releases = query.order_by(UserRelease.date_added).all()
 
         if not releases:
             label = "за всё время" if year == 0 else f"за {year} год"
@@ -168,8 +311,8 @@ def _register_routes(app):
         available_years = sorted(
             {
                 r.year_added
-                for r in Release.query.filter_by(username=username)
-                .with_entities(Release.year_added)
+                for r in UserRelease.query.filter_by(username=username)
+                .with_entities(UserRelease.year_added)
                 .distinct()
             },
             reverse=True,
@@ -195,7 +338,7 @@ def _register_routes(app):
 
     @app.route("/compare/<username>")
     def compare(username):
-        from models import Release
+        from models import UserRelease
         from stats_calculator import StatsCalculator
 
         # Получаем параметры — годы для сравнения
@@ -206,8 +349,8 @@ def _register_routes(app):
         available_years = sorted(
             {
                 r.year_added
-                for r in Release.query.filter_by(username=username)
-                .with_entities(Release.year_added)
+                for r in UserRelease.query.filter_by(username=username)
+                .with_entities(UserRelease.year_added)
                 .distinct()
             },
             reverse=True,
@@ -223,12 +366,12 @@ def _register_routes(app):
         stats2 = None
 
         if year1:
-            releases1 = Release.query.filter_by(username=username, year_added=year1).all()
+            releases1 = UserRelease.query.filter_by(username=username, year_added=year1).all()
             if releases1:
                 stats1 = StatsCalculator(releases1).get_all_stats()
 
         if year2:
-            releases2 = Release.query.filter_by(username=username, year_added=year2).all()
+            releases2 = UserRelease.query.filter_by(username=username, year_added=year2).all()
             if releases2:
                 stats2 = StatsCalculator(releases2).get_all_stats()
 
