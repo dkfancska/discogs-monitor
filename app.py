@@ -12,6 +12,20 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+def _run_migrations(db):
+    """Ручные миграции для существующей БД."""
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(db.engine)
+    columns = [c["name"] for c in inspector.get_columns("releases")]
+    if "is_manual_price" not in columns:
+        db.session.execute(
+            text("ALTER TABLE releases ADD COLUMN is_manual_price BOOLEAN NOT NULL DEFAULT 0")
+        )
+        db.session.commit()
+        logger.info("Миграция: добавлено поле is_manual_price в releases")
+
+
 def create_app(config_class=Config):
     """Фабрика приложения Flask."""
     app = Flask(__name__)
@@ -23,6 +37,7 @@ def create_app(config_class=Config):
     db.init_app(app)
     with app.app_context():
         db.create_all()
+        _run_migrations(db)
 
     # Регистрация маршрутов и обработчиков ошибок
     _register_routes(app)
@@ -55,7 +70,8 @@ def _register_routes(app):
     def stats(username, year):
         from achievements import check_achievements
         from discogs_api import fetch_prices, sync_collection
-        from models import Release, UserGoal
+        from image_analyzer import cache_covers, get_cached_cover_url, get_dominant_colors
+        from models import CachedResult, Release, UserGoal, db
         from stats_calculator import StatsCalculator
 
         # Проверяем параметр принудительного обновления
@@ -89,11 +105,20 @@ def _register_routes(app):
             flash(f"Нет данных {label} для пользователя {username}", "warning")
             return redirect(url_for("index"))
 
-        # Подгружаем цены для релизов без них (до 50 за раз)
-        try:
-            fetch_prices(releases, limit=50)
-        except Exception:
-            logger.debug("Не удалось загрузить цены")
+        # Подгружаем цены — только если ещё не пытались для этого юзера/года
+        prices_cached = CachedResult.query.filter_by(
+            username=username, year=year, key="prices_fetched"
+        ).first()
+        if not prices_cached:
+            try:
+                fetch_prices(releases, limit=50)
+                db.session.add(
+                    CachedResult(username=username, year=year, key="prices_fetched", value="1")
+                )
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+                logger.debug("Не удалось загрузить цены")
 
         # Вычисляем статистику
         calc = StatsCalculator(releases)
@@ -102,16 +127,39 @@ def _register_routes(app):
         # Проверяем достижения
         achievements = check_achievements(releases, all_stats, username, year)
 
-        # Анализ цветов обложек (асинхронно не блокируем, ловим ошибки)
+        # Анализ цветов — кешируем результат в БД
         dominant_colors = []
-        try:
-            from image_analyzer import get_dominant_colors
+        colors_cache = CachedResult.query.filter_by(
+            username=username, year=year, key="dominant_colors"
+        ).first()
+        if colors_cache and not force_refresh:
+            dominant_colors = json.loads(colors_cache.value)
+        else:
+            try:
+                cover_list = calc.cover_urls()
+                if cover_list:
+                    # Кешируем обложки на диск
+                    cache_covers(cover_list)
+                    dominant_colors = get_dominant_colors(cover_list)
+                    # Сохраняем результат в БД
+                    if colors_cache:
+                        colors_cache.value = json.dumps(dominant_colors)
+                    else:
+                        db.session.add(
+                            CachedResult(
+                                username=username,
+                                year=year,
+                                key="dominant_colors",
+                                value=json.dumps(dominant_colors),
+                            )
+                        )
+                    db.session.commit()
+            except Exception:
+                db.session.rollback()
+                logger.debug("Не удалось проанализировать цвета обложек")
 
-            cover_list = calc.cover_urls()
-            if cover_list:
-                dominant_colors = get_dominant_colors(cover_list)
-        except Exception:
-            logger.debug("Не удалось проанализировать цвета обложек")
+        # Локальные URL обложек (из кеша на диске)
+        cover_urls = [get_cached_cover_url(url) for url in calc.cover_urls()]
 
         # Получаем цель пользователя
         user_goal = UserGoal.query.filter_by(username=username, year=year).first()
@@ -134,7 +182,7 @@ def _register_routes(app):
             stats=all_stats,
             achievements=achievements,
             heatmap_data=json.dumps(calc.heatmap_data()),
-            cover_urls=calc.cover_urls(),
+            cover_urls=cover_urls,
             dominant_colors=dominant_colors,
             user_goal=user_goal,
             available_years=available_years,
@@ -209,4 +257,4 @@ def _save_goal(username, year, target_count):
 
 if __name__ == "__main__":
     app = create_app()
-    app.run(port=5008, debug=True)
+    app.run(port=5009, debug=True)

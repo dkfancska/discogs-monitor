@@ -1,0 +1,15 @@
+__pycache__/
+.venv/
+*.pyc
+.git/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+htmlcov/
+data/
+logs/
+*.log
+node_modules/
+dist/
+*.egg-info/
+static/uploads/

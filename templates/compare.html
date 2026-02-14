@@ -3,168 +3,186 @@
 {% block title %}Сравнение лет — {{ username }}{% endblock %}
 
 {% block content %}
-<div class="text-center mb-4" data-aos="fade-down">
-    <h1>Сравнение лет</h1>
-    <h2 class="text-muted">{{ username }}</h2>
+<div class="text-center mb-8" data-aos="fade-down">
+    <h1 class="text-4xl font-extrabold mb-2">
+        <span class="bg-gradient-to-r from-violet-500 to-cyan-500 bg-clip-text text-transparent">
+            Сравнение лет
+        </span>
+    </h1>
+    <h2 class="text-xl dark:text-slate-400 text-gray-500 font-medium">{{ username }}</h2>
 </div>
 
-<!-- Форма выбора годов -->
-<div class="row justify-content-center mb-5">
-    <div class="col-md-6">
-        <form method="get" class="card stat-card p-4">
-            <div class="row g-3">
-                <div class="col">
-                    <label class="form-label">Год 1</label>
-                    <select name="year1" class="form-select" required>
-                        <option value="">Выбери</option>
+<!-- Year selection form -->
+<div class="flex justify-center mb-10">
+    <div class="w-full max-w-lg">
+        <form method="get" class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl p-6">
+            <div class="grid grid-cols-[1fr_1fr_auto] gap-4 items-end">
+                <div>
+                    <label class="block text-sm font-medium dark:text-slate-300 text-gray-700 mb-1.5">Год 1</label>
+                    <select name="year1" required
+                            class="w-full px-4 py-2.5 rounded-xl dark:bg-white/5 bg-gray-50 border dark:border-white/10 border-gray-300 dark:text-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-violet-500/50 focus:border-violet-500 transition-all duration-200">
+                        <option value="" class="dark:bg-surface-card bg-white">Выбери</option>
                         {% for y in available_years %}
-                        <option value="{{ y }}" {{ 'selected' if y == year1 }}>{{ y }}</option>
+                        <option value="{{ y }}" {{ 'selected' if y == year1 }} class="dark:bg-surface-card bg-white">{{ y }}</option>
                         {% endfor %}
                     </select>
                 </div>
-                <div class="col">
-                    <label class="form-label">Год 2</label>
-                    <select name="year2" class="form-select" required>
-                        <option value="">Выбери</option>
+                <div>
+                    <label class="block text-sm font-medium dark:text-slate-300 text-gray-700 mb-1.5">Год 2</label>
+                    <select name="year2" required
+                            class="w-full px-4 py-2.5 rounded-xl dark:bg-white/5 bg-gray-50 border dark:border-white/10 border-gray-300 dark:text-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-violet-500/50 focus:border-violet-500 transition-all duration-200">
+                        <option value="" class="dark:bg-surface-card bg-white">Выбери</option>
                         {% for y in available_years %}
-                        <option value="{{ y }}" {{ 'selected' if y == year2 }}>{{ y }}</option>
+                        <option value="{{ y }}" {{ 'selected' if y == year2 }} class="dark:bg-surface-card bg-white">{{ y }}</option>
                         {% endfor %}
                     </select>
                 </div>
-                <div class="col-auto d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary">Сравнить</button>
-                </div>
+                <button type="submit"
+                        class="py-2.5 px-6 rounded-xl font-semibold text-white bg-gradient-to-r from-violet-600 to-cyan-600 hover:from-violet-500 hover:to-cyan-500 focus:outline-none focus:ring-2 focus:ring-violet-500/50 transition-all duration-200 shadow-lg shadow-violet-500/25">
+                    Сравнить
+                </button>
             </div>
         </form>
     </div>
 </div>
 
 {% if stats1 and stats2 %}
-<!-- Основные цифры -->
-<div class="row g-4 mb-5" data-aos="fade-up">
-    <div class="col-12">
-        <h3 class="text-center">Основные показатели</h3>
-    </div>
+<!-- Key metrics comparison -->
+<div class="grid md:grid-cols-2 gap-6 mb-10" data-aos="fade-up">
+    <h3 class="md:col-span-2 text-lg font-semibold dark:text-slate-200 text-gray-800 text-center">Основные показатели</h3>
 
-    <div class="col-md-6">
-        <div class="card stat-card p-4 text-center">
-            <h4>{{ year1 }}</h4>
-            <div class="stat-number">{{ stats1.total_count }}</div>
-            <div class="stat-label">Релизов</div>
-            <hr>
-            <div class="row text-center">
-                <div class="col-6">
-                    <strong>{{ stats1.basic.most_active_month }}</strong>
-                    <small class="d-block text-muted">Активный месяц</small>
+    <div class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl p-6 text-center">
+        <h4 class="text-lg font-bold bg-gradient-to-r from-violet-500 to-cyan-500 bg-clip-text text-transparent mb-2">{{ year1 }}</h4>
+        <div class="text-4xl font-extrabold bg-gradient-to-r from-violet-500 to-cyan-500 bg-clip-text text-transparent">
+            {{ stats1.total_count }}
+        </div>
+        <div class="text-xs uppercase tracking-wider dark:text-slate-400 text-gray-500 mt-1 mb-4">Релизов</div>
+        <div class="border-t dark:border-white/10 border-gray-200 pt-4">
+            <div class="grid grid-cols-2 gap-4 text-center">
+                <div>
+                    <p class="font-semibold dark:text-slate-200 text-gray-800">{{ stats1.basic.most_active_month }}</p>
+                    <p class="text-xs dark:text-slate-500 text-gray-400">Активный месяц</p>
                 </div>
-                <div class="col-6">
-                    <strong>{{ stats1.streak.days }} дн.</strong>
-                    <small class="d-block text-muted">Макс. streak</small>
+                <div>
+                    <p class="font-semibold dark:text-slate-200 text-gray-800">{{ stats1.streak.days }} дн.</p>
+                    <p class="text-xs dark:text-slate-500 text-gray-400">Макс. streak</p>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="col-md-6">
-        <div class="card stat-card p-4 text-center">
-            <h4>{{ year2 }}</h4>
-            <div class="stat-number">{{ stats2.total_count }}</div>
-            <div class="stat-label">Релизов</div>
-            <hr>
-            <div class="row text-center">
-                <div class="col-6">
-                    <strong>{{ stats2.basic.most_active_month }}</strong>
-                    <small class="d-block text-muted">Активный месяц</small>
+    <div class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl p-6 text-center">
+        <h4 class="text-lg font-bold bg-gradient-to-r from-pink-500 to-violet-500 bg-clip-text text-transparent mb-2">{{ year2 }}</h4>
+        <div class="text-4xl font-extrabold bg-gradient-to-r from-pink-500 to-violet-500 bg-clip-text text-transparent">
+            {{ stats2.total_count }}
+        </div>
+        <div class="text-xs uppercase tracking-wider dark:text-slate-400 text-gray-500 mt-1 mb-4">Релизов</div>
+        <div class="border-t dark:border-white/10 border-gray-200 pt-4">
+            <div class="grid grid-cols-2 gap-4 text-center">
+                <div>
+                    <p class="font-semibold dark:text-slate-200 text-gray-800">{{ stats2.basic.most_active_month }}</p>
+                    <p class="text-xs dark:text-slate-500 text-gray-400">Активный месяц</p>
                 </div>
-                <div class="col-6">
-                    <strong>{{ stats2.streak.days }} дн.</strong>
-                    <small class="d-block text-muted">Макс. streak</small>
+                <div>
+                    <p class="font-semibold dark:text-slate-200 text-gray-800">{{ stats2.streak.days }} дн.</p>
+                    <p class="text-xs dark:text-slate-500 text-gray-400">Макс. streak</p>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Сравнение по месяцам -->
-<div class="stats-section" data-aos="fade-up">
-    <h3>Помесячное сравнение</h3>
-    <canvas id="compareMonthlyChart" height="120"></canvas>
+<!-- Monthly comparison chart -->
+<div class="mb-10 border-b dark:border-white/5 border-gray-100 pb-10" data-aos="fade-up">
+    <h3 class="text-lg font-semibold dark:text-slate-200 text-gray-800 mb-4">Помесячное сравнение</h3>
+    <div class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl p-6">
+        <canvas id="compareMonthlyChart" height="120"></canvas>
+    </div>
 </div>
 
-<!-- Топ жанров сравнение -->
-<div class="stats-section" data-aos="fade-up">
-    <div class="row g-4">
-        <div class="col-md-6">
-            <h4>Топ жанров {{ year1 }}</h4>
-            <ul class="list-group">
+<!-- Genre comparison -->
+<div class="mb-10 border-b dark:border-white/5 border-gray-100 pb-10" data-aos="fade-up">
+    <div class="grid md:grid-cols-2 gap-6">
+        <div>
+            <h4 class="text-lg font-semibold dark:text-slate-200 text-gray-800 mb-3">Топ жанров {{ year1 }}</h4>
+            <div class="space-y-2">
                 {% for label in stats1.genres.labels %}
-                <li class="list-group-item d-flex justify-content-between">
-                    {{ label }}
-                    <span class="badge bg-primary">{{ stats1.genres.data[loop.index0] }}</span>
-                </li>
+                <div class="flex items-center justify-between dark:bg-white/5 bg-gray-50 rounded-xl px-4 py-2.5 border dark:border-white/5 border-gray-100">
+                    <span class="dark:text-slate-300 text-gray-700 text-sm">{{ label }}</span>
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/20">
+                        {{ stats1.genres.data[loop.index0] }}
+                    </span>
+                </div>
                 {% endfor %}
-            </ul>
+            </div>
         </div>
-        <div class="col-md-6">
-            <h4>Топ жанров {{ year2 }}</h4>
-            <ul class="list-group">
+        <div>
+            <h4 class="text-lg font-semibold dark:text-slate-200 text-gray-800 mb-3">Топ жанров {{ year2 }}</h4>
+            <div class="space-y-2">
                 {% for label in stats2.genres.labels %}
-                <li class="list-group-item d-flex justify-content-between">
-                    {{ label }}
-                    <span class="badge bg-primary">{{ stats2.genres.data[loop.index0] }}</span>
-                </li>
+                <div class="flex items-center justify-between dark:bg-white/5 bg-gray-50 rounded-xl px-4 py-2.5 border dark:border-white/5 border-gray-100">
+                    <span class="dark:text-slate-300 text-gray-700 text-sm">{{ label }}</span>
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-pink-500/10 text-pink-400 border border-pink-500/20">
+                        {{ stats2.genres.data[loop.index0] }}
+                    </span>
+                </div>
                 {% endfor %}
-            </ul>
-        </div>
-    </div>
-</div>
-
-<!-- Винтажность -->
-<div class="stats-section" data-aos="fade-up">
-    <h3>Винтажность</h3>
-    <div class="row g-4">
-        <div class="col-md-6">
-            <div class="card stat-card p-3 text-center">
-                <h5>{{ year1 }}</h5>
-                <p>Средний год выпуска: <strong>{{ stats1.vintage.average_year }}</strong></p>
-                <p>Средний возраст: <strong>{{ stats1.vintage.average_age }} лет</strong></p>
-            </div>
-        </div>
-        <div class="col-md-6">
-            <div class="card stat-card p-3 text-center">
-                <h5>{{ year2 }}</h5>
-                <p>Средний год выпуска: <strong>{{ stats2.vintage.average_year }}</strong></p>
-                <p>Средний возраст: <strong>{{ stats2.vintage.average_age }} лет</strong></p>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Ссылки на детальную статистику -->
-<div class="text-center mt-4" data-aos="fade-up">
-    <a href="{{ url_for('stats', username=username, year=year1) }}" class="btn btn-outline-primary">
+<!-- Vintage comparison -->
+<div class="mb-10 border-b dark:border-white/5 border-gray-100 pb-10" data-aos="fade-up">
+    <h3 class="text-lg font-semibold dark:text-slate-200 text-gray-800 mb-4">Винтажность</h3>
+    <div class="grid md:grid-cols-2 gap-6">
+        <div class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl p-5 text-center">
+            <h5 class="font-bold bg-gradient-to-r from-violet-500 to-cyan-500 bg-clip-text text-transparent mb-3">{{ year1 }}</h5>
+            <p class="dark:text-slate-300 text-gray-600">Средний год выпуска: <strong class="dark:text-slate-100 text-gray-900">{{ stats1.vintage.average_year }}</strong></p>
+            <p class="dark:text-slate-300 text-gray-600">Средний возраст: <strong class="dark:text-slate-100 text-gray-900">{{ stats1.vintage.average_age }} лет</strong></p>
+        </div>
+        <div class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl p-5 text-center">
+            <h5 class="font-bold bg-gradient-to-r from-pink-500 to-violet-500 bg-clip-text text-transparent mb-3">{{ year2 }}</h5>
+            <p class="dark:text-slate-300 text-gray-600">Средний год выпуска: <strong class="dark:text-slate-100 text-gray-900">{{ stats2.vintage.average_year }}</strong></p>
+            <p class="dark:text-slate-300 text-gray-600">Средний возраст: <strong class="dark:text-slate-100 text-gray-900">{{ stats2.vintage.average_age }} лет</strong></p>
+        </div>
+    </div>
+</div>
+
+<!-- Detailed stats links -->
+<div class="text-center flex flex-wrap justify-center gap-3" data-aos="fade-up">
+    <a href="{{ url_for('stats', username=username, year=year1) }}"
+       class="px-5 py-2 rounded-full text-sm font-medium dark:bg-white/5 bg-gray-100 dark:text-violet-400 text-violet-600 dark:hover:bg-white/10 hover:bg-gray-200 border dark:border-violet-500/20 border-violet-200 transition-all duration-200">
         Подробно за {{ year1 }}
     </a>
-    <a href="{{ url_for('stats', username=username, year=year2) }}" class="btn btn-outline-primary">
+    <a href="{{ url_for('stats', username=username, year=year2) }}"
+       class="px-5 py-2 rounded-full text-sm font-medium dark:bg-white/5 bg-gray-100 dark:text-pink-400 text-pink-600 dark:hover:bg-white/10 hover:bg-gray-200 border dark:border-pink-500/20 border-pink-200 transition-all duration-200">
         Подробно за {{ year2 }}
     </a>
 </div>
 
 {% elif year1 or year2 %}
-<div class="alert alert-warning text-center">
+<div class="dark:bg-yellow-500/10 bg-yellow-50 border dark:border-yellow-500/20 border-yellow-200 rounded-xl px-4 py-3 text-center dark:text-yellow-300 text-yellow-700 text-sm font-medium">
     Выберите оба года для сравнения.
 </div>
 {% endif %}
 
-<div class="text-center mt-4">
-    <a href="{{ url_for('index') }}" class="btn btn-outline-dark btn-sm">На главную</a>
+<div class="text-center mt-8">
+    <a href="{{ url_for('index') }}"
+       class="px-5 py-2 rounded-full text-sm font-medium dark:bg-white/5 bg-gray-100 dark:text-slate-300 text-gray-600 dark:hover:bg-white/10 hover:bg-gray-200 border dark:border-white/10 border-gray-200 transition-all duration-200">
+        На главную
+    </a>
 </div>
 {% endblock %}
 
 {% block scripts %}
 {% if stats1 and stats2 %}
 <script>
-const COLORS = ['#4361ee', '#f72585'];
+const COLORS = ['#8b5cf6', '#f472b6'];
+
+const isDark = document.documentElement.classList.contains('dark');
+Chart.defaults.color = isDark ? '#94a3b8' : '#6b7280';
+Chart.defaults.borderColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
 
 new Chart(document.getElementById('compareMonthlyChart'), {
     type: 'bar',
@@ -176,14 +194,16 @@ new Chart(document.getElementById('compareMonthlyChart'), {
                 data: {{ stats1.monthly.data | tojson }},
                 backgroundColor: COLORS[0] + '66',
                 borderColor: COLORS[0],
-                borderWidth: 2
+                borderWidth: 2,
+                borderRadius: 6
             },
             {
                 label: '{{ year2 }}',
                 data: {{ stats2.monthly.data | tojson }},
                 backgroundColor: COLORS[1] + '66',
                 borderColor: COLORS[1],
-                borderWidth: 2
+                borderWidth: 2,
+                borderRadius: 6
             }
         ]
     },

@@ -1,73 +1,153 @@
-# CLAUDE.md
+# Response Rules (ALWAYS FOLLOW)
+- Отвечай кратко, сразу код
+- Не повторяй задание обратно
+- Без вступлений ("Конечно!", "Давайте...", "Отличный вопрос!")
+- Комментарии в коде — только где неочевидная логика
+- Не предлагай улучшения/рефакторинг если не просили
+- Не читай файлы которые не указаны в задаче
+- Не трогай соседний код при фиксе бага
+- Коммиты и комментарии на русском
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+# Project: Discogs Year Stats
+Flask-приложение для анализа музыкальной коллекции Discogs по годам. Пользователь вводит username + год → интерактивные графики, хитмапы, ачивки, инфографика.
 
-## Project Overview
-
-Flask/Python web application for analyzing Discogs music collection statistics by year. Users enter a Discogs username and year to see interactive charts, heatmaps, achievements, and detailed infographics about their collecting habits.
-
-## Tech Stack
-
-- **Backend**: Flask, SQLite (caching), pandas, Pillow, wordcloud
-- **Frontend**: Chart.js or Plotly.js, Bootstrap 5 or Tailwind CSS, AOS/GSAP animations
-- **Python**: 3.11+
-- **Linting**: Ruff (via pre-commit hooks)
-
-## Commands
-
-```bash
-# Run the app
-flask run
-# or: python app.py
-
-# Lint and format
-ruff check .
-ruff check --fix .
-ruff format .
-
-# Install pre-commit hooks
-pre-commit install
-
-# Run tests
-pytest tests/
-pytest tests/test_stats.py          # single test file
-pytest tests/test_stats.py::test_name  # single test
-```
+## Stack
+- Python 3.11+, Flask, SQLite (кэш), pandas, Pillow, wordcloud
+- Frontend: Chart.js/Plotly.js, Bootstrap 5/Tailwind, AOS/GSAP
+- Lint: ruff (pyproject.toml: line-length=100, py311, rules E/F/I/N/W/UP)
 
 ## Architecture
-
-- `app.py` — Flask routes and application factory
-- `config.py` — App configuration
-- `models.py` — SQLite models (releases, achievements, user_goals)
-- `discogs_api.py` — Discogs API client with rate limiting
-- `stats_calculator.py` — Statistics computation engine
-- `image_analyzer.py` — Album cover color analysis (Pillow)
-- `achievements.py` — Gamification/badge system
-- `templates/` — Jinja2 templates (base, index, stats, compare)
-- `static/js/charts.js` — Chart rendering logic
-- `static/js/animations.js` — Scroll animations
-- `static/css/style.css` — Custom styles
+```
+app.py              — роуты + app factory
+config.py           — конфигурация
+models.py           — SQLite модели (releases, achievements, user_goals)
+discogs_api.py      — Discogs API клиент + rate limiting
+stats_calculator.py — движок статистики
+image_analyzer.py   — анализ обложек (Pillow)
+achievements.py     — система ачивок/бейджей
+templates/          — Jinja2 (base, index, stats, compare)
+static/js/charts.js — рендер графиков
+static/js/animations.js — анимации
+static/css/style.css    — стили
+tests/              — pytest
+```
 
 ## Data Flow
+1. User → username + year на index
+2. `discogs_api.py` → fetch коллекции (rate limited)
+3. Кэш в SQLite
+4. `stats_calculator.py` → метрики из кэша
+5. Рендер визуализаций в шаблоне
 
-1. User submits username + year on index page
-2. `discogs_api.py` fetches collection from Discogs API (respecting rate limits)
-3. Results cached in SQLite for subsequent requests
-4. `stats_calculator.py` computes all metrics from cached data
-5. Stats page renders interactive visualizations
+## Common Patterns
 
-## Git Workflow
+### Новый роут:
+1. Роут в `app.py`
+2. Логика в `stats_calculator.py` (или новый сервис)
+3. Шаблон в `templates/`
+4. Тест в `tests/`
 
-- `main` — production/stable
-- `dev` — integration branch
-- `feature/*`, `bugfix/*`, `hotfix/*` — work branches
-- All branches merge into `dev` with `--no-ff`
-- Commit prefixes: `feat:`, `fix:`, `refactor:`, `style:`, `docs:`, `test:`, `chore:`
+### Новая статистика:
+1. Метод в `stats_calculator.py`
+2. Вызов в роуте `app.py`
+3. Визуал в `templates/` + `static/js/charts.js`
 
-## Ruff Configuration
+### Новая ачивка:
+1. Логика в `achievements.py`
+2. Вызов из `stats_calculator.py`
 
-Defined in `pyproject.toml`: line-length=100, target py311, rules E/F/I/N/W/UP, double quotes, space indent.
+## DO NOT TOUCH (без явной просьбы)
+- config.py
+- migrations/
+- .github/
+- .pre-commit-config.yaml
+- alembic/env.py
 
-## Language
+## Git
+- `main` → stable, `dev` → integration
+- Ветки: `feature/*`, `bugfix/*`, `hotfix/*`
+- Merge в `dev` с `--no-ff`
+- Префиксы: `feat:`, `fix:`, `refactor:`, `style:`, `docs:`, `test:`, `chore:`
 
-Code comments and commit messages in Russian. UI supports Russian/English.
+## Commands
+```bash
+python app.py          # запуск
+pytest tests/          # тесты
+ruff check . && ruff format .  # линт
+```# Response Rules (ALWAYS FOLLOW)
+- Отвечай кратко, сразу код
+- Не повторяй задание обратно
+- Без вступлений ("Конечно!", "Давайте...", "Отличный вопрос!")
+- Комментарии в коде — только где неочевидная логика
+- Не предлагай улучшения/рефакторинг если не просили
+- Не читай файлы которые не указаны в задаче
+- Не трогай соседний код при фиксе бага
+- Коммиты и комментарии на русском
+
+# Project: Discogs Year Stats
+Flask-приложение для анализа музыкальной коллекции Discogs по годам. Пользователь вводит username + год → интерактивные графики, хитмапы, ачивки, инфографика.
+
+## Stack
+- Python 3.11+, Flask, SQLite (кэш), pandas, Pillow, wordcloud
+- Frontend: Chart.js/Plotly.js, Bootstrap 5/Tailwind, AOS/GSAP
+- Lint: ruff (pyproject.toml: line-length=100, py311, rules E/F/I/N/W/UP)
+
+## Architecture
+```
+app.py              — роуты + app factory
+config.py           — конфигурация
+models.py           — SQLite модели (releases, achievements, user_goals)
+discogs_api.py      — Discogs API клиент + rate limiting
+stats_calculator.py — движок статистики
+image_analyzer.py   — анализ обложек (Pillow)
+achievements.py     — система ачивок/бейджей
+templates/          — Jinja2 (base, index, stats, compare)
+static/js/charts.js — рендер графиков
+static/js/animations.js — анимации
+static/css/style.css    — стили
+tests/              — pytest
+```
+
+## Data Flow
+1. User → username + year на index
+2. `discogs_api.py` → fetch коллекции (rate limited)
+3. Кэш в SQLite
+4. `stats_calculator.py` → метрики из кэша
+5. Рендер визуализаций в шаблоне
+
+## Common Patterns
+
+### Новый роут:
+1. Роут в `app.py`
+2. Логика в `stats_calculator.py` (или новый сервис)
+3. Шаблон в `templates/`
+4. Тест в `tests/`
+
+### Новая статистика:
+1. Метод в `stats_calculator.py`
+2. Вызов в роуте `app.py`
+3. Визуал в `templates/` + `static/js/charts.js`
+
+### Новая ачивка:
+1. Логика в `achievements.py`
+2. Вызов из `stats_calculator.py`
+
+## DO NOT TOUCH (без явной просьбы)
+- config.py
+- migrations/
+- .github/
+- .pre-commit-config.yaml
+- alembic/env.py
+
+## Git
+- `main` → stable, `dev` → integration
+- Ветки: `feature/*`, `bugfix/*`, `hotfix/*`
+- Merge в `dev` с `--no-ff`
+- Префиксы: `feat:`, `fix:`, `refactor:`, `style:`, `docs:`, `test:`, `chore:`
+
+## Commands
+```bash
+python app.py          # запуск
+pytest tests/          # тесты
+ruff check . && ruff format .  # линт
+```
