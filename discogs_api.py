@@ -8,7 +8,7 @@ from datetime import datetime
 import requests
 
 from config import Config
-from models import Release, db
+from models import MasterRelease, Release, UserRelease, db
 
 logger = logging.getLogger(__name__)
 
@@ -121,11 +121,14 @@ class DiscogsClient:
 
 
 def parse_release(item, username):
-    """Парсит элемент коллекции Discogs в объект Release.
+    """Парсит элемент коллекции Discogs в объекты Release и UserRelease.
 
     Args:
         item: словарь из API (элемент releases[])
         username: имя пользователя
+
+    Returns:
+        кортеж (Release, UserRelease, master_id или None)
     """
     info = item.get("basic_information", {})
     date_added_str = item.get("date_added", "")
@@ -151,24 +154,33 @@ def parse_release(item, username):
     # Жанры — объединяем genres и styles
     genres = info.get("genres", []) + info.get("styles", [])
 
-    return Release(
+    # master_id из API
+    master_id = info.get("master_id") or None
+
+    release = Release(
         discogs_id=info.get("id", 0),
         title=info.get("title", "Unknown"),
         artist=artist_name,
-        date_added=date_added,
-        year_added=date_added.year,
-        month_added=date_added.month,
-        day_of_week_added=date_added.weekday(),
         release_year=info.get("year", 0) or None,
         genres=json.dumps(genres, ensure_ascii=False) if genres else "[]",
         label=label_name,
         format_type=format_type,
         country=info.get("country", ""),
         community_have=info.get("community", {}).get("have", 0),
-        lowest_price=None,  # загружается отдельно при необходимости
         cover_url=info.get("cover_image", ""),
-        username=username,
     )
+
+    user_release = UserRelease(
+        username=username,
+        date_added=date_added,
+        year_added=date_added.year,
+        month_added=date_added.month,
+        day_of_week_added=date_added.weekday(),
+        lowest_price=None,
+        is_manual_price=False,
+    )
+
+    return release, user_release, master_id
 
 
 def sync_collection(username, year=None, force_refresh=False):
@@ -184,7 +196,7 @@ def sync_collection(username, year=None, force_refresh=False):
     """
     # Проверяем кеш
     if not force_refresh:
-        query = Release.query.filter_by(username=username)
+        query = UserRelease.query.filter_by(username=username)
         if year:
             query = query.filter_by(year_added=year)
         cached_count = query.count()
@@ -198,20 +210,48 @@ def sync_collection(username, year=None, force_refresh=False):
     if raw_releases is None:
         return None
 
-    # Удаляем старые данные при force_refresh
+    # Удаляем привязки пользователя при force_refresh (Release общие — не трогаем)
     if force_refresh:
-        Release.query.filter_by(username=username).delete()
+        UserRelease.query.filter_by(username=username).delete()
         db.session.commit()
 
     # Парсим и сохраняем
     count = 0
     for item in raw_releases:
-        release = parse_release(item, username)
+        release_obj, user_release_obj, master_id = parse_release(item, username)
 
-        # Фильтр по году если указан (но сохраняем все для будущих запросов)
-        existing = Release.query.filter_by(discogs_id=release.discogs_id, username=username).first()
-        if not existing:
-            db.session.add(release)
+        # Ищем/создаём Release по discogs_id
+        existing_release = Release.query.filter_by(discogs_id=release_obj.discogs_id).first()
+        if not existing_release:
+            db.session.add(release_obj)
+            db.session.flush()
+            existing_release = release_obj
+
+        # Ищем/создаём MasterRelease
+        if master_id and not existing_release.master_release_id:
+            master = MasterRelease.query.filter_by(discogs_master_id=master_id).first()
+            if not master:
+                master = MasterRelease(
+                    discogs_master_id=master_id,
+                    title=existing_release.title,
+                    artist=existing_release.artist,
+                    year=existing_release.release_year,
+                )
+                db.session.add(master)
+                db.session.flush()
+            elif existing_release.release_year and (
+                master.year is None or existing_release.release_year < master.year
+            ):
+                master.year = existing_release.release_year
+            existing_release.master_release_id = master.id
+
+        # Создаём UserRelease (привязка user↔release)
+        existing_ur = UserRelease.query.filter_by(
+            release_id=existing_release.id, username=username
+        ).first()
+        if not existing_ur:
+            user_release_obj.release_id = existing_release.id
+            db.session.add(user_release_obj)
             count += 1
 
     db.session.commit()
@@ -226,7 +266,7 @@ def fetch_prices(releases, limit=50):
     Ограничен лимитом запросов, чтобы не упереться в rate limit.
 
     Args:
-        releases: список объектов Release
+        releases: список объектов UserRelease
         limit: максимальное кол-во запросов за раз
 
     Returns:

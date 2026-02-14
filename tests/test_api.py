@@ -22,10 +22,11 @@ class TestParseRelease:
                 "cover_image": "https://example.com/cover.jpg",
                 "country": "US",
                 "community": {"have": 150},
+                "master_id": 99999,
             },
         }
 
-        release = parse_release(item, "testuser")
+        release, user_release, master_id = parse_release(item, "testuser")
 
         assert release.discogs_id == 12345
         assert release.title == "Test Album"
@@ -34,9 +35,10 @@ class TestParseRelease:
         assert release.format_type == "Vinyl"
         assert release.country == "US"
         assert release.community_have == 150
-        assert release.username == "testuser"
-        assert release.year_added == 2024
-        assert release.month_added == 3
+        assert user_release.username == "testuser"
+        assert user_release.year_added == 2024
+        assert user_release.month_added == 3
+        assert master_id == 99999
 
     def test_multiple_artists(self):
         """Тест парсинга нескольких артистов."""
@@ -57,7 +59,7 @@ class TestParseRelease:
             },
         }
 
-        release = parse_release(item, "user")
+        release, _user_release, _master_id = parse_release(item, "user")
         assert release.artist == "Artist A, Artist B"
 
     def test_empty_fields(self):
@@ -79,11 +81,58 @@ class TestParseRelease:
             },
         }
 
-        release = parse_release(item, "user")
+        release, _user_release, master_id = parse_release(item, "user")
         assert release.artist == "Unknown"
         assert release.label == ""
         assert release.format_type == ""
         assert release.release_year is None
+        assert master_id is None
+
+    def test_master_id_parsing(self):
+        """Тест парсинга master_id."""
+        item = {
+            "date_added": "2024-01-01T00:00:00+00:00",
+            "basic_information": {
+                "id": 1,
+                "title": "With Master",
+                "artists": [{"name": "Artist"}],
+                "labels": [],
+                "formats": [],
+                "genres": [],
+                "styles": [],
+                "year": 2024,
+                "cover_image": "",
+                "country": "",
+                "community": {},
+                "master_id": 55555,
+            },
+        }
+
+        _release, _user_release, master_id = parse_release(item, "user")
+        assert master_id == 55555
+
+    def test_master_id_zero_is_none(self):
+        """Тест: master_id=0 → None."""
+        item = {
+            "date_added": "2024-01-01T00:00:00+00:00",
+            "basic_information": {
+                "id": 1,
+                "title": "No Master",
+                "artists": [{"name": "Artist"}],
+                "labels": [],
+                "formats": [],
+                "genres": [],
+                "styles": [],
+                "year": 2024,
+                "cover_image": "",
+                "country": "",
+                "community": {},
+                "master_id": 0,
+            },
+        }
+
+        _release, _user_release, master_id = parse_release(item, "user")
+        assert master_id is None
 
 
 class TestDiscogsClient:
