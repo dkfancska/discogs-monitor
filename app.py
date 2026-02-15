@@ -1,7 +1,8 @@
 import json
 import logging
+import threading
 
-from flask import Flask, flash, redirect, render_template, request, url_for
+from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
 
 from config import Config
 
@@ -168,6 +169,16 @@ def _run_migrations(db):
             db.session.commit()
             logger.info("Миграция: добавлено поле year в master_releases")
 
+    # Миграция: добавление format_description в releases
+    if "releases" in tables:
+        rel_columns = [c["name"] for c in inspector.get_columns("releases")]
+        if "format_description" not in rel_columns:
+            db.session.execute(
+                text("ALTER TABLE releases ADD COLUMN format_description VARCHAR(500)")
+            )
+            db.session.commit()
+            logger.info("Миграция: добавлено поле format_description в releases")
+
 
 def create_app(config_class=Config):
     """Фабрика приложения Flask."""
@@ -211,7 +222,6 @@ def _register_routes(app):
 
     @app.route("/stats/<username>/<int:year>")
     def stats(username, year):
-        from achievements import check_achievements
         from discogs_api import fetch_prices, sync_collection
         from image_analyzer import cache_covers, get_cached_cover_url, get_dominant_colors
         from models import CachedResult, UserGoal, UserRelease, db
@@ -267,9 +277,6 @@ def _register_routes(app):
         calc = StatsCalculator(releases)
         all_stats = calc.get_all_stats()
 
-        # Проверяем достижения
-        achievements = check_achievements(releases, all_stats, username, year)
-
         # Анализ цветов — кешируем результат в БД
         dominant_colors = []
         colors_cache = CachedResult.query.filter_by(
@@ -323,7 +330,6 @@ def _register_routes(app):
             username=username,
             year=year,
             stats=all_stats,
-            achievements=achievements,
             heatmap_data=json.dumps(calc.heatmap_data()),
             cover_urls=cover_urls,
             dominant_colors=dominant_colors,
@@ -335,6 +341,222 @@ def _register_routes(app):
     def refresh(username, year):
         """Принудительное обновление кеша."""
         return redirect(url_for("stats", username=username, year=year, refresh="1"))
+
+    @app.route("/wishlist/<username>")
+    def wishlist(username):
+        from collections import defaultdict
+
+        from discogs_api import get_sync_progress, sync_wantlist
+        from models import MasterRelease, WantlistItem
+
+        force_refresh = request.args.get("refresh", "0") == "1"
+
+        has_cache = WantlistItem.query.filter_by(username=username).count() > 0
+
+        # Если нет кеша или force_refresh — запускаем фоновую синхронизацию
+        if not has_cache or force_refresh:
+            progress = get_sync_progress(username)
+            already_running = progress.get("status") == "syncing"
+
+            if not already_running:
+
+                def _bg_sync():
+                    with app.app_context():
+                        try:
+                            sync_wantlist(username, force_refresh=force_refresh)
+                        except Exception:
+                            from discogs_api import _sync_progress
+
+                            _sync_progress[username] = {
+                                "status": "error",
+                                "message": "Ошибка синхронизации",
+                            }
+                            logger.exception("Ошибка фоновой синхронизации wantlist %s", username)
+
+                threading.Thread(target=_bg_sync, daemon=True).start()
+
+            return render_template(
+                "wishlist.html",
+                username=username,
+                master_groups=[],
+                no_master=[],
+                total_count=0,
+                loading=True,
+            )
+
+        # Есть кеш — показываем данные
+        items = (
+            WantlistItem.query.filter_by(username=username)
+            .order_by(WantlistItem.date_added.desc())
+            .all()
+        )
+
+        if not items:
+            flash(f"Wantlist пуст для пользователя {username}", "warning")
+            return redirect(url_for("index"))
+
+        # Группировка по master_release_id
+        groups = defaultdict(list)
+        no_master = []
+        for item in items:
+            mid = item.release.master_release_id if item.release else None
+            if mid:
+                groups[mid].append(item)
+            else:
+                no_master.append(item)
+
+        master_groups = []
+        for mid, group_items in groups.items():
+            master = MasterRelease.query.get(mid)
+            first = group_items[0]
+            master_groups.append(
+                {
+                    "master_id": mid,
+                    "title": master.title if master else first.title,
+                    "artist": master.artist if master else first.artist,
+                    "cover_url": first.cover_url,
+                    "count": len(group_items),
+                    "year": master.year if master else None,
+                }
+            )
+
+        master_groups.sort(key=lambda g: g["title"].lower())
+
+        return render_template(
+            "wishlist.html",
+            username=username,
+            master_groups=master_groups,
+            no_master=no_master,
+            total_count=len(items),
+            loading=False,
+        )
+
+    @app.route("/api/wishlist/<username>/sync-status")
+    def wishlist_sync_status(username):
+        from discogs_api import get_sync_progress
+
+        return jsonify(get_sync_progress(username))
+
+    @app.route("/api/wishlist/<username>/data")
+    def wishlist_data(username):
+        from collections import defaultdict
+
+        from models import MasterRelease, WantlistItem
+
+        items = (
+            WantlistItem.query.filter_by(username=username)
+            .order_by(WantlistItem.date_added.desc())
+            .all()
+        )
+
+        groups = defaultdict(list)
+        no_master = []
+        for item in items:
+            mid = item.release.master_release_id if item.release else None
+            if mid:
+                groups[mid].append(item)
+            else:
+                no_master.append(item)
+
+        master_groups = []
+        for mid, group_items in groups.items():
+            master = MasterRelease.query.get(mid)
+            first = group_items[0]
+            master_groups.append(
+                {
+                    "master_id": mid,
+                    "title": master.title if master else first.title,
+                    "artist": master.artist if master else first.artist,
+                    "cover_url": first.cover_url,
+                    "count": len(group_items),
+                    "year": master.year if master else None,
+                }
+            )
+
+        master_groups.sort(key=lambda g: g["title"].lower())
+
+        no_master_list = []
+        for item in no_master:
+            no_master_list.append(
+                {
+                    "title": item.title,
+                    "artist": item.artist,
+                    "cover_url": item.cover_url,
+                    "format_description": item.format_description or item.format_type or "",
+                }
+            )
+
+        return jsonify(
+            {
+                "master_groups": master_groups,
+                "no_master": no_master_list,
+                "total_count": len(items),
+            }
+        )
+
+    @app.route("/wishlist/<username>/master/<int:master_id>")
+    def wishlist_master(username, master_id):
+        from models import MasterRelease, WantlistItem
+
+        master = MasterRelease.query.get_or_404(master_id)
+
+        items = (
+            WantlistItem.query.filter_by(username=username)
+            .join(WantlistItem.release)
+            .filter_by(master_release_id=master_id)
+            .order_by(WantlistItem.date_added.desc())
+            .all()
+        )
+
+        return render_template(
+            "wishlist_master.html",
+            username=username,
+            master=master,
+            items=items,
+        )
+
+    @app.route("/api/wishlist/<username>/colors")
+    def wishlist_colors(username):
+        """Фоновая загрузка обложек + анализ цветов для wantlist."""
+        from image_analyzer import cache_covers, get_cached_cover_url, get_dominant_colors
+        from models import CachedResult, WantlistItem, db
+
+        force_refresh = request.args.get("refresh", "0") == "1"
+
+        # Проверяем кеш
+        colors_cache = CachedResult.query.filter_by(
+            username=username, year=0, key="wishlist_colors"
+        ).first()
+        if colors_cache and not force_refresh:
+            cached = json.loads(colors_cache.value)
+            return jsonify(cached)
+
+        # Собираем URL обложек
+        items = WantlistItem.query.filter_by(username=username).all()
+        cover_urls = [item.cover_url for item in items if item.cover_url]
+
+        if not cover_urls:
+            return jsonify({"colors": [], "covers": []})
+
+        # Кешируем обложки на диск и анализируем цвета
+        cache_covers(cover_urls)
+        dominant_colors = get_dominant_colors(cover_urls)
+        local_covers = [get_cached_cover_url(url) for url in cover_urls]
+
+        result = {"colors": dominant_colors, "covers": local_covers}
+
+        # Сохраняем в БД-кеш
+        if colors_cache:
+            colors_cache.value = json.dumps(result)
+        else:
+            db.session.add(
+                CachedResult(
+                    username=username, year=0, key="wishlist_colors", value=json.dumps(result)
+                )
+            )
+        db.session.commit()
+
+        return jsonify(result)
 
     @app.route("/compare/<username>")
     def compare(username):

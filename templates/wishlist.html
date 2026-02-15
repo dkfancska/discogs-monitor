@@ -9,9 +9,34 @@
         <h1 class="text-4xl sm:text-5xl font-extrabold bg-gradient-to-r from-violet-500 to-cyan-500 bg-clip-text text-transparent mb-4">
             {{ username }}
         </h1>
-        <p class="dark:text-slate-400 text-gray-500 text-lg">
+        {% if loading %}
+        <div id="syncProgress" class="max-w-md mx-auto mt-8">
+            <div class="flex items-center gap-3 mb-3">
+                <svg class="w-5 h-5 dark:text-violet-400 text-violet-600 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                </svg>
+                <p id="syncText" class="dark:text-slate-300 text-gray-600 text-sm font-medium">
+                    Синхронизация вишлиста...
+                </p>
+            </div>
+            <div class="w-full dark:bg-white/10 bg-gray-200 rounded-full h-2 overflow-hidden">
+                <div id="syncBar" class="h-full bg-gradient-to-r from-violet-500 to-cyan-500 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
+            </div>
+            <p id="syncCount" class="dark:text-slate-500 text-gray-400 text-xs mt-2"></p>
+        </div>
+        {% else %}
+        <p class="dark:text-slate-400 text-gray-500 text-lg mb-6">
             {{ total_count }} {{ "релиз" if total_count == 1 else "релизов" }} в списке желаний
         </p>
+        <a href="{{ url_for('wishlist', username=username, refresh=1) }}"
+           class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium dark:text-amber-400 text-amber-600 dark:hover:text-amber-300 hover:text-amber-700 dark:bg-amber-500/10 bg-amber-50 border dark:border-amber-500/20 border-amber-200 hover:dark:border-amber-500/40 hover:border-amber-300 transition-all duration-200">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+            Обновить
+        </a>
+        {% endif %}
     </div>
 </div>
 {% endblock %}
@@ -103,6 +128,46 @@
 
 {% block scripts %}
 <script>
+{% if loading %}
+// Polling прогресса синхронизации
+(function() {
+    const bar = document.getElementById('syncBar');
+    const text = document.getElementById('syncText');
+    const count = document.getElementById('syncCount');
+
+    const poll = setInterval(() => {
+        fetch('/api/wishlist/{{ username }}/sync-status')
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'syncing') {
+                    if (data.total > 0) {
+                        const pct = Math.round(data.current / data.total * 100);
+                        bar.style.width = pct + '%';
+                        text.textContent = `Синхронизация... ${data.current} / ${data.total}`;
+                        count.textContent = `${pct}%`;
+                    } else {
+                        text.textContent = 'Загрузка списка из Discogs...';
+                    }
+                } else if (data.status === 'done') {
+                    clearInterval(poll);
+                    bar.style.width = '100%';
+                    text.textContent = 'Готово! Загрузка страницы...';
+                    // Перезагружаем без ?refresh чтобы показать данные из кеша
+                    setTimeout(() => {
+                        window.location.href = '/wishlist/{{ username }}';
+                    }, 500);
+                } else if (data.status === 'error') {
+                    clearInterval(poll);
+                    text.textContent = data.message || 'Ошибка синхронизации';
+                    bar.classList.remove('from-violet-500', 'to-cyan-500');
+                    bar.classList.add('bg-red-500');
+                    bar.style.width = '100%';
+                }
+            })
+            .catch(() => {});
+    }, 2000);
+})();
+{% else %}
 // Фоновая загрузка цветов
 fetch('/api/wishlist/{{ username }}/colors')
     .then(r => r.json())
@@ -120,7 +185,6 @@ fetch('/api/wishlist/{{ username }}/colors')
             });
             section.classList.remove('hidden');
         }
-        // Подменяем обложки на локальные кешированные
         if (data.covers && data.covers.length > 0) {
             document.querySelectorAll('img[loading="lazy"]').forEach(img => {
                 const cached = data.covers.find(u => img.src.includes(u) || u.includes(img.src.split('/').pop()));
@@ -129,5 +193,6 @@ fetch('/api/wishlist/{{ username }}/colors')
         }
     })
     .catch(() => {});
+{% endif %}
 </script>
 {% endblock %}
