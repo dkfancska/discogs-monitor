@@ -52,6 +52,11 @@
                 Показать статистику
             </button>
         </form>
+
+        <button onclick="openWishlist()" type="button"
+                class="w-full mt-4 py-3 px-6 rounded-xl font-medium dark:text-slate-400 text-gray-500 dark:hover:text-white hover:text-gray-900 dark:bg-white/5 bg-gray-50 border dark:border-white/10 border-gray-200 hover:dark:bg-white/10 hover:bg-gray-100 transition-all duration-200">
+            Wishlist
+        </button>
     </div>
 </div>
 {% endblock %}
@@ -67,5 +72,10 @@ document.getElementById('reviewForm').addEventListener('submit', function(e) {
     if (goal) url += `?goal=${goal}`;
     window.location.href = url;
 });
+function openWishlist() {
+    const username = document.getElementById('username').value;
+    if (!username) { alert('Введи username'); return; }
+    window.location.href = '/wishlist/' + encodeURIComponent(username);
+}
 </script>
 {% endblock %}

@@ -53,6 +53,12 @@
             <a href="/" class="text-xl font-bold bg-gradient-to-r from-violet-500 to-cyan-500 bg-clip-text text-transparent hover:opacity-80 transition-opacity">
                 Discogs Year in Review
             </a>
+            <div class="flex items-center gap-4">
+                <a href="{% if username is defined and username %}/wishlist/{{ username }}{% else %}#{% endif %}"
+                   {% if not (username is defined and username) %}onclick="promptWishlist(); return false;"{% endif %}
+                   class="text-sm font-medium dark:text-slate-400 text-gray-500 dark:hover:text-white hover:text-gray-900 transition-colors">
+                    Wishlist
+                </a>
             <button onclick="toggleTheme()" id="themeBtn"
                     class="p-2 rounded-lg dark:bg-white/5 bg-gray-100 dark:hover:bg-white/10 hover:bg-gray-200 border dark:border-white/10 border-gray-200 transition-all duration-200"
                     aria-label="Toggle theme">
@@ -63,6 +69,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
                 </svg>
             </button>
+            </div>
         </div>
     </nav>
 
@@ -135,6 +142,10 @@
             html.setAttribute('data-theme', 'dark');
         }
     })();
+    function promptWishlist() {
+        const username = prompt('Введи Discogs username:');
+        if (username) window.location.href = '/wishlist/' + encodeURIComponent(username);
+    }
     </script>
 
     {% block scripts %}{% endblock %}

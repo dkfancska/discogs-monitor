@@ -46,7 +46,10 @@
     {% endif %}
 
     <a href="{{ url_for('refresh', username=username, year=year) }}"
-       class="px-4 py-1.5 rounded-full text-sm font-medium dark:text-slate-400 text-gray-500 dark:hover:text-white hover:text-gray-900 transition-all duration-200">
+       class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium dark:text-amber-400 text-amber-600 dark:hover:text-amber-300 hover:text-amber-700 dark:bg-amber-500/10 bg-amber-50 border dark:border-amber-500/20 border-amber-200 hover:dark:border-amber-500/40 hover:border-amber-300 transition-all duration-200">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+        </svg>
         Обновить
     </a>
     <a href="{{ url_for('compare', username=username) }}"
@@ -211,13 +214,49 @@
     <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">Вкусы</p>
     <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">Жанры и форматы</h3>
     <div class="grid md:grid-cols-2 gap-12">
+        <!-- Жанры -->
         <div>
-            <p class="text-sm dark:text-slate-400 text-gray-500 mb-4 font-medium">Топ жанров</p>
-            <canvas id="genreChart" height="200"></canvas>
+            <p class="text-sm dark:text-slate-400 text-gray-500 mb-5 font-medium">Топ жанров</p>
+            <div class="space-y-3">
+                {% set genre_max = stats.genres.data[0] if stats.genres.data else 1 %}
+                {% set genre_colors = ['#8b5cf6', '#06b6d4', '#f472b6', '#34d399', '#fbbf24', '#f87171', '#a78bfa', '#22d3ee', '#fb923c', '#818cf8'] %}
+                {% for i in range(stats.genres.labels | length) %}
+                {% set pct = (stats.genres.data[i] / genre_max * 100) | round(0) | int %}
+                <div class="group">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-sm font-medium dark:text-slate-300 text-gray-700 group-hover:dark:text-white group-hover:text-gray-900 transition-colors">{{ stats.genres.labels[i] }}</span>
+                        <span class="text-xs font-semibold dark:text-slate-500 text-gray-400 tabular-nums">{{ stats.genres.data[i] }}</span>
+                    </div>
+                    <div class="h-2 rounded-full dark:bg-white/[0.04] bg-gray-100 overflow-hidden">
+                        <div class="h-full rounded-full transition-all duration-500 group-hover:brightness-125"
+                             style="width: {{ pct }}%; background: linear-gradient(90deg, {{ genre_colors[i % 10] }}cc, {{ genre_colors[i % 10] }}40);"
+                             data-aos="fade-right" data-aos-delay="{{ i * 60 }}"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
         </div>
+        <!-- Форматы -->
         <div>
-            <p class="text-sm dark:text-slate-400 text-gray-500 mb-4 font-medium">Форматы</p>
-            <canvas id="formatChart" height="200"></canvas>
+            <p class="text-sm dark:text-slate-400 text-gray-500 mb-5 font-medium">Форматы</p>
+            <div class="flex flex-wrap gap-3">
+                {% set fmt_total = stats.formats.data | sum %}
+                {% set fmt_colors = ['#8b5cf6', '#06b6d4', '#f472b6', '#34d399', '#fbbf24', '#f87171', '#a78bfa', '#22d3ee', '#fb923c', '#818cf8'] %}
+                {% for i in range(stats.formats.labels | length) %}
+                {% set fmt_pct = (stats.formats.data[i] / fmt_total * 100) | round(0) | int if fmt_total > 0 else 0 %}
+                <div class="relative px-5 py-3 rounded-xl dark:bg-white/[0.04] bg-gray-50 border dark:border-white/[0.06] border-gray-200 hover:dark:border-white/15 hover:border-gray-300 transition-all duration-200 group cursor-default overflow-hidden"
+                     data-aos="zoom-in" data-aos-delay="{{ i * 80 }}">
+                    <div class="absolute inset-0 opacity-[0.07] group-hover:opacity-[0.12] transition-opacity"
+                         style="background: {{ fmt_colors[i % 10] }};"></div>
+                    <p class="text-base font-semibold dark:text-white text-gray-900 relative">{{ stats.formats.labels[i] }}</p>
+                    <p class="text-xs dark:text-slate-500 text-gray-400 mt-0.5 relative">
+                        <span class="font-semibold" style="color: {{ fmt_colors[i % 10] }};">{{ fmt_pct }}%</span>
+                        <span class="mx-1 dark:text-slate-700 text-gray-300">&middot;</span>
+                        {{ stats.formats.data[i] }} шт.
+                    </p>
+                </div>
+                {% endfor %}
+            </div>
         </div>
     </div>
 </section>
@@ -391,30 +430,6 @@
 </section>
 {% endif %}
 
-<!-- Achievements -->
-{% if achievements %}
-<section class="stats-section" data-aos="fade-up">
-    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">Ачивки</p>
-    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">Достижения</h3>
-    <div class="flex flex-wrap gap-3">
-        {% for a in achievements %}
-        <div title="{{ a.description }}"
-             class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium transition-all duration-200
-             {% if a.unlocked %}
-                 dark:bg-white/10 bg-gray-900 dark:text-white text-white
-             {% else %}
-                 dark:bg-white/[0.03] bg-gray-50 dark:text-slate-600 text-gray-300 border dark:border-white/5 border-gray-200
-             {% endif %}">
-            {{ a.name }}
-        </div>
-        {% endfor %}
-    </div>
-    <p class="text-sm dark:text-slate-600 text-gray-400 mt-4">
-        Разблокировано: {{ achievements | selectattr('unlocked') | list | length }} / {{ achievements | length }}
-    </p>
-</section>
-{% endif %}
-
 <!-- Color palette -->
 {% if dominant_colors %}
 <section class="stats-section" data-aos="fade-up">
@@ -481,147 +496,236 @@
 
 {% block scripts %}
 <script>
-// Палитра для графиков (Dark Premium)
 const COLORS = ['#8b5cf6', '#06b6d4', '#f472b6', '#34d399', '#fbbf24', '#f87171', '#a78bfa', '#22d3ee', '#fb923c', '#818cf8'];
-const COLORS_ALPHA = COLORS.map(c => c + '33');
 
-// Определяем цвет текста для Chart.js
 const isDark = document.documentElement.classList.contains('dark');
-const textColor = isDark ? '#94a3b8' : '#6b7280';
-const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+const textColor = isDark ? 'rgba(148,163,184,0.8)' : 'rgba(107,114,128,0.8)';
+const gridColor = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)';
+const tooltipBg = isDark ? 'rgba(15,15,25,0.95)' : 'rgba(255,255,255,0.95)';
+const tooltipText = isDark ? '#e2e8f0' : '#1e293b';
+const tooltipBorder = isDark ? 'rgba(139,92,246,0.3)' : 'rgba(139,92,246,0.2)';
+
+function makeGradient(ctx, color, vertical = true) {
+    const g = vertical
+        ? ctx.createLinearGradient(0, 0, 0, ctx.canvas.height)
+        : ctx.createLinearGradient(0, 0, ctx.canvas.width, 0);
+    g.addColorStop(0, color + 'cc');
+    g.addColorStop(1, color + '15');
+    return g;
+}
 
 Chart.defaults.color = textColor;
 Chart.defaults.borderColor = gridColor;
+Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+Chart.defaults.font.weight = 500;
+
+const sharedTooltip = {
+    backgroundColor: tooltipBg,
+    titleColor: tooltipText,
+    bodyColor: tooltipText,
+    borderColor: tooltipBorder,
+    borderWidth: 1,
+    cornerRadius: 12,
+    padding: { x: 14, y: 10 },
+    titleFont: { size: 13, weight: 600, family: "'Inter', sans-serif" },
+    bodyFont: { size: 12, weight: 500, family: "'Inter', sans-serif" },
+    displayColors: true,
+    boxWidth: 8,
+    boxHeight: 8,
+    boxPadding: 6,
+    usePointStyle: true,
+    caretSize: 0
+};
+
+const sharedScaleX = {
+    grid: { display: false },
+    border: { display: false },
+    ticks: { font: { size: 11, weight: 500 }, padding: 8 }
+};
+const sharedScaleY = {
+    grid: { color: gridColor, lineWidth: 1 },
+    border: { display: false },
+    ticks: { font: { size: 11, weight: 500 }, padding: 8 }
+};
+
+const barDefaults = {
+    responsive: true,
+    maintainAspectRatio: true,
+    animation: { duration: 800, easing: 'easeOutQuart' },
+    plugins: {
+        legend: { display: false },
+        tooltip: sharedTooltip
+    },
+    scales: { x: sharedScaleX, y: sharedScaleY }
+};
+
+const hBarDefaults = {
+    ...barDefaults,
+    indexAxis: 'y',
+    scales: {
+        x: { ...sharedScaleY, grid: { color: gridColor, lineWidth: 1 } },
+        y: { ...sharedScaleX, grid: { display: false }, ticks: { ...sharedScaleX.ticks, mirror: false } }
+    }
+};
+
+const doughnutDefaults = {
+    responsive: true,
+    animation: { duration: 800, easing: 'easeOutQuart', animateRotate: true },
+    cutout: '68%',
+    plugins: {
+        tooltip: sharedTooltip,
+        legend: {
+            position: 'bottom',
+            labels: {
+                padding: 16,
+                usePointStyle: true,
+                pointStyle: 'circle',
+                font: { size: 11, weight: 500, family: "'Inter', sans-serif" }
+            }
+        }
+    }
+};
 
 // Timeline
-new Chart(document.getElementById('monthlyChart'), {
-    type: 'bar',
-    data: {
-        labels: {{ stats.monthly.labels | tojson }},
-        datasets: [{
-            label: 'Добавлено',
-            data: {{ stats.monthly.data | tojson }},
-            backgroundColor: COLORS_ALPHA[0],
-            borderColor: COLORS[0],
-            borderWidth: 2,
-            borderRadius: 6
-        }]
-    },
-    options: { responsive: true, plugins: { legend: { display: false } } }
-});
+(() => {
+    const ctx = document.getElementById('monthlyChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: {{ stats.monthly.labels | tojson }},
+            datasets: [{
+                label: 'Добавлено',
+                data: {{ stats.monthly.data | tojson }},
+                backgroundColor: makeGradient(ctx, COLORS[0]),
+                borderColor: COLORS[0],
+                borderWidth: 0,
+                borderRadius: 8,
+                borderSkipped: false,
+                hoverBackgroundColor: COLORS[0] + 'dd'
+            }]
+        },
+        options: { ...barDefaults, scales: { x: sharedScaleX, y: { ...sharedScaleY, beginAtZero: true } } }
+    });
+})();
 
-// Genres
-new Chart(document.getElementById('genreChart'), {
-    type: 'doughnut',
-    data: {
-        labels: {{ stats.genres.labels | tojson }},
-        datasets: [{
-            data: {{ stats.genres.data | tojson }},
-            backgroundColor: COLORS.slice(0, {{ stats.genres.labels | length }}),
-            borderWidth: 0
-        }]
-    },
-    options: { responsive: true, plugins: { legend: { labels: { padding: 16 } } } }
-});
-
-// Formats
-new Chart(document.getElementById('formatChart'), {
-    type: 'doughnut',
-    data: {
-        labels: {{ stats.formats.labels | tojson }},
-        datasets: [{
-            data: {{ stats.formats.data | tojson }},
-            backgroundColor: COLORS.slice(0, {{ stats.formats.labels | length }}),
-            borderWidth: 0
-        }]
-    },
-    options: { responsive: true, plugins: { legend: { labels: { padding: 16 } } } }
-});
 
 // Top artists
-new Chart(document.getElementById('artistChart'), {
-    type: 'bar',
-    data: {
-        labels: {{ stats.top_artists.labels | tojson }},
-        datasets: [{
-            label: 'Релизов',
-            data: {{ stats.top_artists.data | tojson }},
-            backgroundColor: COLORS_ALPHA[0],
-            borderColor: COLORS[0],
-            borderWidth: 2,
-            borderRadius: 6
-        }]
-    },
-    options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } } }
-});
+(() => {
+    const ctx = document.getElementById('artistChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: {{ stats.top_artists.labels | tojson }},
+            datasets: [{
+                label: 'Релизов',
+                data: {{ stats.top_artists.data | tojson }},
+                backgroundColor: makeGradient(ctx, COLORS[0], false),
+                borderColor: COLORS[0],
+                borderWidth: 0,
+                borderRadius: 6,
+                borderSkipped: false,
+                hoverBackgroundColor: COLORS[0] + 'dd'
+            }]
+        },
+        options: hBarDefaults
+    });
+})();
 
 // Top labels
-new Chart(document.getElementById('labelChart'), {
-    type: 'bar',
-    data: {
-        labels: {{ stats.top_labels.labels | tojson }},
-        datasets: [{
-            label: 'Релизов',
-            data: {{ stats.top_labels.data | tojson }},
-            backgroundColor: COLORS_ALPHA[2],
-            borderColor: COLORS[2],
-            borderWidth: 2,
-            borderRadius: 6
-        }]
-    },
-    options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } } }
-});
+(() => {
+    const ctx = document.getElementById('labelChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: {{ stats.top_labels.labels | tojson }},
+            datasets: [{
+                label: 'Релизов',
+                data: {{ stats.top_labels.data | tojson }},
+                backgroundColor: makeGradient(ctx, COLORS[2], false),
+                borderColor: COLORS[2],
+                borderWidth: 0,
+                borderRadius: 6,
+                borderSkipped: false,
+                hoverBackgroundColor: COLORS[2] + 'dd'
+            }]
+        },
+        options: hBarDefaults
+    });
+})();
 
 // Decades
-new Chart(document.getElementById('decadeChart'), {
-    type: 'bar',
-    data: {
-        labels: {{ stats.decades.labels | tojson }},
-        datasets: [{
-            label: 'Релизов',
-            data: {{ stats.decades.data | tojson }},
-            backgroundColor: COLORS_ALPHA[3],
-            borderColor: COLORS[3],
-            borderWidth: 2,
-            borderRadius: 6
-        }]
-    },
-    options: { responsive: true, plugins: { legend: { display: false } } }
-});
+(() => {
+    const ctx = document.getElementById('decadeChart').getContext('2d');
+    const data = {{ stats.decades.data | tojson }};
+    const maxVal = Math.max(...data);
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: {{ stats.decades.labels | tojson }},
+            datasets: [{
+                label: 'Релизов',
+                data: data,
+                backgroundColor: data.map(v => {
+                    const intensity = Math.round(40 + (v / maxVal) * 180);
+                    return `rgba(52, 211, 153, ${intensity / 255})`;
+                }),
+                borderWidth: 0,
+                borderRadius: 8,
+                borderSkipped: false,
+                hoverBackgroundColor: COLORS[3] + 'dd'
+            }]
+        },
+        options: { ...barDefaults, scales: { x: sharedScaleX, y: { ...sharedScaleY, beginAtZero: true } } }
+    });
+})();
 
 // Weekday
-new Chart(document.getElementById('weekdayChart'), {
-    type: 'bar',
-    data: {
-        labels: {{ stats.weekdays.labels | tojson }},
-        datasets: [{
-            label: 'Добавлено',
-            data: {{ stats.weekdays.data | tojson }},
-            backgroundColor: COLORS_ALPHA[4],
-            borderColor: COLORS[4],
-            borderWidth: 2,
-            borderRadius: 6
-        }]
-    },
-    options: { responsive: true, plugins: { legend: { display: false } } }
-});
+(() => {
+    const ctx = document.getElementById('weekdayChart').getContext('2d');
+    const data = {{ stats.weekdays.data | tojson }};
+    const maxVal = Math.max(...data);
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: {{ stats.weekdays.labels | tojson }},
+            datasets: [{
+                label: 'Добавлено',
+                data: data,
+                backgroundColor: data.map(v => {
+                    const intensity = Math.round(40 + (v / maxVal) * 180);
+                    return `rgba(251, 191, 36, ${intensity / 255})`;
+                }),
+                borderWidth: 0,
+                borderRadius: 8,
+                borderSkipped: false,
+                hoverBackgroundColor: COLORS[4] + 'dd'
+            }]
+        },
+        options: { ...barDefaults, scales: { x: sharedScaleX, y: { ...sharedScaleY, beginAtZero: true } } }
+    });
+})();
 
 // Countries
-new Chart(document.getElementById('countryChart'), {
-    type: 'bar',
-    data: {
-        labels: {{ stats.countries.labels | tojson }},
-        datasets: [{
-            label: 'Релизов',
-            data: {{ stats.countries.data | tojson }},
-            backgroundColor: COLORS_ALPHA[1],
-            borderColor: COLORS[1],
-            borderWidth: 2,
-            borderRadius: 6
-        }]
-    },
-    options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } } }
-});
+(() => {
+    const ctx = document.getElementById('countryChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: {{ stats.countries.labels | tojson }},
+            datasets: [{
+                label: 'Релизов',
+                data: {{ stats.countries.data | tojson }},
+                backgroundColor: makeGradient(ctx, COLORS[1], false),
+                borderColor: COLORS[1],
+                borderWidth: 0,
+                borderRadius: 6,
+                borderSkipped: false,
+                hoverBackgroundColor: COLORS[1] + 'dd'
+            }]
+        },
+        options: hBarDefaults
+    });
+})();
 
 // Albums by Month Browser
 (function() {
