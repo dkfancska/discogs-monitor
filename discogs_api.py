@@ -8,12 +8,20 @@ from datetime import datetime
 import requests
 
 from config import Config
-from models import MasterRelease, Release, UserRelease, db
+from models import MasterRelease, Release, UserRelease, WantlistItem, db
 
 logger = logging.getLogger(__name__)
 
 # Базовый URL Discogs API
 BASE_URL = "https://api.discogs.com"
+
+# Прогресс синхронизации wantlist по username
+_sync_progress = {}
+
+
+def get_sync_progress(username):
+    """Возвращает текущий прогресс синхронизации wantlist."""
+    return _sync_progress.get(username, {"status": "idle"})
 
 
 class DiscogsClient:
@@ -114,10 +122,65 @@ class DiscogsClient:
         url = f"{BASE_URL}/releases/{release_id}"
         return self._request(url)
 
+    def get_master_release(self, master_id):
+        """Получает данные мастер-релиза (оригинальный год и т.д.)."""
+        url = f"{BASE_URL}/masters/{master_id}"
+        return self._request(url)
+
     def get_marketplace_stats(self, release_id):
         """Получает рыночную статистику релиза (lowest_price)."""
         url = f"{BASE_URL}/marketplace/stats/{release_id}"
         return self._request(url)
+
+    def get_wantlist_items(self, username, page=1, per_page=100):
+        """Получает страницу списка желаний пользователя."""
+        url = f"{BASE_URL}/users/{username}/wants"
+        params = {"page": page, "per_page": per_page}
+        return self._request(url, params)
+
+    def get_all_wantlist(self, username):
+        """Загружает весь список желаний пользователя с пагинацией."""
+        all_wants = []
+        page = 1
+
+        while True:
+            data = self.get_wantlist_items(username, page=page)
+            if data is None:
+                logger.error("Не удалось получить wantlist для %s", username)
+                return None
+
+            wants = data.get("wants", [])
+            all_wants.extend(wants)
+
+            pagination = data.get("pagination", {})
+            total_pages = pagination.get("pages", 1)
+            logger.info(
+                "Wantlist: страница %d/%d (%d элементов)",
+                page,
+                total_pages,
+                len(wants),
+            )
+
+            if page >= total_pages:
+                break
+
+            page += 1
+            time.sleep(self.rate_limit_delay)
+
+        logger.info("Всего загружено %d want-элементов для %s", len(all_wants), username)
+        return all_wants
+
+
+def _build_format_description(formats):
+    """Собирает полное описание формата: 'Vinyl, 10", EP, Limited Edition, Black/Gray Marble'."""
+    if not formats:
+        return ""
+    fmt = formats[0]
+    parts = [fmt.get("name", "")]
+    parts.extend(fmt.get("descriptions", []))
+    if fmt.get("text"):
+        parts.append(fmt["text"])
+    return ", ".join(p for p in parts if p)
 
 
 def parse_release(item, username):
@@ -150,6 +213,7 @@ def parse_release(item, username):
     # Форматы — берём первый
     formats = info.get("formats", [])
     format_type = formats[0].get("name", "") if formats else ""
+    format_description = _build_format_description(formats)
 
     # Жанры — объединяем genres и styles
     genres = info.get("genres", []) + info.get("styles", [])
@@ -165,6 +229,7 @@ def parse_release(item, username):
         genres=json.dumps(genres, ensure_ascii=False) if genres else "[]",
         label=label_name,
         format_type=format_type,
+        format_description=format_description,
         country=info.get("country", ""),
         community_have=info.get("community", {}).get("have", 0),
         cover_url=info.get("cover_image", ""),
@@ -181,6 +246,146 @@ def parse_release(item, username):
     )
 
     return release, user_release, master_id
+
+
+def parse_wantlist_item(item, username):
+    """Парсит элемент wantlist Discogs в объекты Release и WantlistItem.
+
+    Returns:
+        кортеж (Release, WantlistItem, master_id или None)
+    """
+    info = item.get("basic_information", {})
+    date_added_str = item.get("date_added", "")
+
+    try:
+        date_added = datetime.fromisoformat(date_added_str.replace("Z", "+00:00"))
+    except (ValueError, AttributeError):
+        date_added = datetime.now()
+
+    artists = info.get("artists", [])
+    artist_name = ", ".join(a.get("name", "") for a in artists) if artists else "Unknown"
+
+    labels = info.get("labels", [])
+    label_name = labels[0].get("name", "") if labels else ""
+
+    formats = info.get("formats", [])
+    format_type = formats[0].get("name", "") if formats else ""
+    format_description = _build_format_description(formats)
+
+    genres = info.get("genres", []) + info.get("styles", [])
+    master_id = info.get("master_id") or None
+
+    release = Release(
+        discogs_id=info.get("id", 0),
+        title=info.get("title", "Unknown"),
+        artist=artist_name,
+        release_year=info.get("year", 0) or None,
+        genres=json.dumps(genres, ensure_ascii=False) if genres else "[]",
+        label=label_name,
+        format_type=format_type,
+        format_description=format_description,
+        country=info.get("country", ""),
+        community_have=info.get("community", {}).get("have", 0),
+        cover_url=info.get("cover_image", ""),
+    )
+
+    wantlist_item = WantlistItem(
+        username=username,
+        date_added=date_added,
+        rating=item.get("rating", 0) or None,
+        notes=item.get("notes", "") or None,
+    )
+
+    return release, wantlist_item, master_id
+
+
+def sync_wantlist(username, force_refresh=False):
+    """Синхронизирует wantlist пользователя с БД.
+
+    Returns:
+        количество синхронизированных элементов или None при ошибке
+    """
+    if not force_refresh:
+        cached_count = WantlistItem.query.filter_by(username=username).count()
+        if cached_count > 0:
+            logger.info("Найдено %d кешированных want-элементов для %s", cached_count, username)
+            return cached_count
+
+    _sync_progress[username] = {"status": "syncing", "current": 0, "total": 0}
+
+    client = DiscogsClient()
+    raw_wants = client.get_all_wantlist(username)
+    if raw_wants is None:
+        _sync_progress[username] = {"status": "error", "message": "Не удалось загрузить wantlist"}
+        return None
+
+    total = len(raw_wants)
+    _sync_progress[username] = {"status": "syncing", "current": 0, "total": total}
+
+    if force_refresh:
+        WantlistItem.query.filter_by(username=username).delete()
+        db.session.commit()
+
+    count = 0
+    with db.session.no_autoflush:
+        for idx, item in enumerate(raw_wants):
+            _sync_progress[username] = {"status": "syncing", "current": idx + 1, "total": total}
+            release_obj, wantlist_obj, master_id = parse_wantlist_item(item, username)
+
+            existing_release = Release.query.filter_by(discogs_id=release_obj.discogs_id).first()
+            if not existing_release:
+                db.session.add(release_obj)
+                db.session.flush()
+                existing_release = release_obj
+
+            # Дозапрашиваем полный формат, если basic_information не вернул детали
+            if (
+                not existing_release.format_description
+                or existing_release.format_description == existing_release.format_type
+            ):
+                try:
+                    full_data = client.get_release_details(existing_release.discogs_id)
+                    if full_data:
+                        full_desc = _build_format_description(full_data.get("formats", []))
+                        if full_desc and full_desc != existing_release.format_type:
+                            existing_release.format_description = full_desc
+                    time.sleep(client.rate_limit_delay)
+                except Exception:
+                    logger.debug(
+                        "Не удалось получить детали релиза %d", existing_release.discogs_id
+                    )
+
+            if master_id:
+                master = MasterRelease.query.filter_by(discogs_master_id=master_id).first()
+                if not master:
+                    master = MasterRelease(
+                        discogs_master_id=master_id,
+                        title=existing_release.title,
+                        artist=existing_release.artist,
+                    )
+                    try:
+                        master_data = client.get_master_release(master_id)
+                        if master_data:
+                            master.year = master_data.get("year") or None
+                    except Exception:
+                        logger.debug("Не удалось получить мастер-релиз %d", master_id)
+                    db.session.add(master)
+                    db.session.flush()
+                if not existing_release.master_release_id:
+                    existing_release.master_release_id = master.id
+
+            existing_wi = WantlistItem.query.filter_by(
+                release_id=existing_release.id, username=username
+            ).first()
+            if not existing_wi:
+                wantlist_obj.release_id = existing_release.id
+                db.session.add(wantlist_obj)
+                count += 1
+
+    db.session.commit()
+    logger.info("Сохранено %d новых want-элементов для %s", count, username)
+    _sync_progress[username] = {"status": "done", "count": count}
+    return count
 
 
 def sync_collection(username, year=None, force_refresh=False):
@@ -228,22 +433,26 @@ def sync_collection(username, year=None, force_refresh=False):
             existing_release = release_obj
 
         # Ищем/создаём MasterRelease
-        if master_id and not existing_release.master_release_id:
+        if master_id:
             master = MasterRelease.query.filter_by(discogs_master_id=master_id).first()
             if not master:
                 master = MasterRelease(
                     discogs_master_id=master_id,
                     title=existing_release.title,
                     artist=existing_release.artist,
-                    year=existing_release.release_year,
                 )
+                # Год оригинального альбома — из API /masters/{id}
+                try:
+                    master_data = client.get_master_release(master_id)
+                    if master_data:
+                        master.year = master_data.get("year") or None
+                        print(master.year, master.title)
+                except Exception:
+                    logger.debug("Не удалось получить мастер-релиз %d", master_id)
                 db.session.add(master)
                 db.session.flush()
-            elif existing_release.release_year and (
-                master.year is None or existing_release.release_year < master.year
-            ):
-                master.year = existing_release.release_year
-            existing_release.master_release_id = master.id
+            if not existing_release.master_release_id:
+                existing_release.master_release_id = master.id
 
         # Создаём UserRelease (привязка user↔release)
         existing_ur = UserRelease.query.filter_by(

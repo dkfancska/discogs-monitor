@@ -32,7 +32,15 @@ class UserRelease(db.Model):
     discogs_id = association_proxy("release", "discogs_id")
     title = association_proxy("release", "title")
     artist = association_proxy("release", "artist")
-    release_year = association_proxy("release", "release_year")
+
+    @property
+    def release_year(self):
+        """Год оригинального альбома: мастер-релиз → релиз."""
+        mr = self.release.master_release if self.release else None
+        if mr and mr.year:
+            return mr.year
+        return self.release.release_year if self.release else None
+
     genres = association_proxy("release", "genres")
     label = association_proxy("release", "label")
     format_type = association_proxy("release", "format_type")

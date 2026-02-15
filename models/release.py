@@ -18,6 +18,9 @@ class Release(db.Model):
     genres = db.Column(db.Text)  # JSON-строка
     label = db.Column(db.String(500))
     format_type = db.Column(db.String(100))  # Vinyl, CD, Cassette и т.д.
+    format_description = db.Column(
+        db.String(500)
+    )  # "Vinyl, 10", EP, Limited Edition, Black/Gray Marble"
     country = db.Column(db.String(200))
 
     # Статистика и медиа
@@ -26,7 +29,7 @@ class Release(db.Model):
 
     # Связь с мастер-релизом
     master_release_id = db.Column(db.Integer, db.ForeignKey("master_releases.id"), nullable=True)
-    master_release = db.relationship("MasterRelease", back_populates="releases")
+    master_release = db.relationship("MasterRelease", back_populates="releases", lazy="joined")
 
     # Связь с пользователями
     user_releases = db.relationship("UserRelease", back_populates="release", lazy="select")
