@@ -9,7 +9,7 @@
 - Коммиты и комментарии на русском
 
 # Project: Discogs Year Stats
-Flask-приложение для анализа музыкальной коллекции Discogs по годам. Пользователь вводит username + год → интерактивные графики, хитмапы, ачивки, инфографика.
+Flask-приложение для анализа музыкальной коллекции Discogs по годам. Пользователь вводит username + год → интерактивные графики, хитмапы, инфографика.
 
 ## Stack
 - Python 3.11+, Flask, SQLite (кэш), pandas, Pillow, wordcloud
@@ -20,11 +20,10 @@ Flask-приложение для анализа музыкальной колл
 ```
 app.py              — роуты + app factory
 config.py           — конфигурация
-models.py           — SQLite модели (releases, achievements, user_goals)
+models.py           — SQLite модели (releases, user_goals)
 discogs_api.py      — Discogs API клиент + rate limiting
 stats_calculator.py — движок статистики
 image_analyzer.py   — анализ обложек (Pillow)
-achievements.py     — система ачивок/бейджей
 templates/          — Jinja2 (base, index, stats, compare)
 static/js/charts.js — рендер графиков
 static/js/animations.js — анимации
@@ -51,10 +50,6 @@ tests/              — pytest
 1. Метод в `stats_calculator.py`
 2. Вызов в роуте `app.py`
 3. Визуал в `templates/` + `static/js/charts.js`
-
-### Новая ачивка:
-1. Логика в `achievements.py`
-2. Вызов из `stats_calculator.py`
 
 ## DO NOT TOUCH (без явной просьбы)
 - config.py
@@ -85,7 +80,7 @@ ruff check . && ruff format .  # линт
 - Коммиты и комментарии на русском
 
 # Project: Discogs Year Stats
-Flask-приложение для анализа музыкальной коллекции Discogs по годам. Пользователь вводит username + год → интерактивные графики, хитмапы, ачивки, инфографика.
+Flask-приложение для анализа музыкальной коллекции Discogs по годам. Пользователь вводит username + год → интерактивные графики, хитмапы, инфографика.
 
 ## Stack
 - Python 3.11+, Flask, SQLite (кэш), pandas, Pillow, wordcloud
@@ -96,11 +91,10 @@ Flask-приложение для анализа музыкальной колл
 ```
 app.py              — роуты + app factory
 config.py           — конфигурация
-models.py           — SQLite модели (releases, achievements, user_goals)
+models.py           — SQLite модели (releases, user_goals)
 discogs_api.py      — Discogs API клиент + rate limiting
 stats_calculator.py — движок статистики
 image_analyzer.py   — анализ обложек (Pillow)
-achievements.py     — система ачивок/бейджей
 templates/          — Jinja2 (base, index, stats, compare)
 static/js/charts.js — рендер графиков
 static/js/animations.js — анимации
@@ -127,10 +121,6 @@ tests/              — pytest
 1. Метод в `stats_calculator.py`
 2. Вызов в роуте `app.py`
 3. Визуал в `templates/` + `static/js/charts.js`
-
-### Новая ачивка:
-1. Логика в `achievements.py`
-2. Вызов из `stats_calculator.py`
 
 ## DO NOT TOUCH (без явной просьбы)
 - config.py
