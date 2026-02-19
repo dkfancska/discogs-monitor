@@ -1,10 +1,24 @@
 import json
 import logging
 import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
+from dotenv import load_dotenv
 
-from config import Config
+load_dotenv()
+
+from flask import (  # noqa: E402
+    Flask,
+    flash,
+    jsonify,
+    make_response,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
+
+from config import Config  # noqa: E402
 
 logging.basicConfig(
     level=logging.INFO,
@@ -13,171 +27,17 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def _run_migrations(db):
-    """Ручные миграции для существующей БД."""
-    from sqlalchemy import inspect, text
+def _load_translations():
+    """Загрузка JSON-словарей переводов."""
+    import os
 
-    inspector = inspect(db.engine)
-    tables = inspector.get_table_names()
-
-    # Миграция: декомпозиция Release → Release + MasterRelease + UserRelease
-    if "releases" in tables:
-        columns = [c["name"] for c in inspector.get_columns("releases")]
-
-        # Старая схема содержит username — нужна миграция
-        if "username" in columns:
-            logger.info("Миграция: декомпозиция Release → Release + MasterRelease + UserRelease")
-
-            # db.create_all() мог создать пустые таблицы — удаляем перед миграцией
-            for tbl in ("user_releases", "master_releases"):
-                if tbl in tables:
-                    db.session.execute(text(f"DROP TABLE {tbl}"))
-
-            # 1. Создать таблицу master_releases
-            db.session.execute(
-                text(
-                    """
-                    CREATE TABLE IF NOT EXISTS master_releases (
-                        id INTEGER PRIMARY KEY,
-                        discogs_master_id INTEGER UNIQUE NOT NULL,
-                        title VARCHAR(500) NOT NULL,
-                        artist VARCHAR(500) NOT NULL
-                    )
-                """
-                )
-            )
-
-            # 2. Создать таблицу user_releases из данных старой releases
-            db.session.execute(
-                text(
-                    """
-                    CREATE TABLE user_releases (
-                        id INTEGER PRIMARY KEY,
-                        username VARCHAR(200) NOT NULL,
-                        release_id INTEGER,
-                        date_added DATETIME NOT NULL,
-                        year_added INTEGER NOT NULL,
-                        month_added INTEGER NOT NULL,
-                        day_of_week_added INTEGER NOT NULL,
-                        lowest_price FLOAT,
-                        is_manual_price BOOLEAN NOT NULL DEFAULT 0,
-                        UNIQUE(release_id, username)
-                    )
-                """
-                )
-            )
-            db.session.execute(
-                text("CREATE INDEX ix_user_releases_username ON user_releases(username)")
-            )
-            db.session.execute(
-                text("CREATE INDEX ix_user_releases_year_added ON user_releases(year_added)")
-            )
-
-            # 3. Дедупликация: оставляем MIN(id) для каждого discogs_id
-            # Вставляем user_releases с временным release_id = старый id
-            has_manual = "is_manual_price" in columns
-            if has_manual:
-                db.session.execute(
-                    text(
-                        """
-                        INSERT INTO user_releases
-                            (username, release_id, date_added, year_added,
-                             month_added, day_of_week_added, lowest_price, is_manual_price)
-                        SELECT username, id, date_added, year_added,
-                               month_added, day_of_week_added, lowest_price, is_manual_price
-                        FROM releases
-                    """
-                    )
-                )
-            else:
-                db.session.execute(
-                    text(
-                        """
-                        INSERT INTO user_releases
-                            (username, release_id, date_added, year_added,
-                             month_added, day_of_week_added, lowest_price, is_manual_price)
-                        SELECT username, id, date_added, year_added,
-                               month_added, day_of_week_added, lowest_price, 0
-                        FROM releases
-                    """
-                    )
-                )
-
-            # 4. Пересоздать releases без user-полей (SQLite не умеет DROP COLUMN)
-            db.session.execute(text("ALTER TABLE releases RENAME TO releases_old"))
-            db.session.execute(
-                text(
-                    """
-                    CREATE TABLE releases (
-                        id INTEGER PRIMARY KEY,
-                        discogs_id INTEGER UNIQUE NOT NULL,
-                        title VARCHAR(500) NOT NULL,
-                        artist VARCHAR(500) NOT NULL,
-                        release_year INTEGER,
-                        genres TEXT,
-                        label VARCHAR(500),
-                        format_type VARCHAR(100),
-                        country VARCHAR(200),
-                        community_have INTEGER,
-                        cover_url VARCHAR(1000),
-                        master_release_id INTEGER REFERENCES master_releases(id)
-                    )
-                """
-                )
-            )
-
-            # 5. Копируем уникальные релизы (дедупликация по discogs_id)
-            db.session.execute(
-                text(
-                    """
-                    INSERT INTO releases
-                        (id, discogs_id, title, artist, release_year, genres,
-                         label, format_type, country, community_have, cover_url)
-                    SELECT MIN(id), discogs_id, title, artist, release_year, genres,
-                           label, format_type, country, community_have, cover_url
-                    FROM releases_old
-                    GROUP BY discogs_id
-                """
-                )
-            )
-
-            # 6. Обновить FK в user_releases: старый id → новый id (MIN)
-            db.session.execute(
-                text(
-                    """
-                    UPDATE user_releases
-                    SET release_id = (
-                        SELECT r.id FROM releases r
-                        JOIN releases_old ro ON ro.discogs_id = r.discogs_id
-                        WHERE ro.id = user_releases.release_id
-                    )
-                """
-                )
-            )
-
-            # 7. Удалить старую таблицу
-            db.session.execute(text("DROP TABLE releases_old"))
-
-            db.session.commit()
-            logger.info("Миграция завершена")
-
-    # Миграция: добавление year в master_releases
-    if "master_releases" in tables:
-        mr_columns = [c["name"] for c in inspector.get_columns("master_releases")]
-        if "year" not in mr_columns:
-            db.session.execute(text("ALTER TABLE master_releases ADD COLUMN year INTEGER"))
-            db.session.commit()
-            logger.info("Миграция: добавлено поле year в master_releases")
-
-    # Миграция: добавление format_description в releases
-    if "releases" in tables:
-        rel_columns = [c["name"] for c in inspector.get_columns("releases")]
-        if "format_description" not in rel_columns:
-            db.session.execute(
-                text("ALTER TABLE releases ADD COLUMN format_description VARCHAR(500)")
-            )
-            db.session.commit()
-            logger.info("Миграция: добавлено поле format_description в releases")
+    translations = {}
+    trans_dir = os.path.join(os.path.dirname(__file__), "translations")
+    for lang in ("ru", "en"):
+        path = os.path.join(trans_dir, f"{lang}.json")
+        with open(path, encoding="utf-8") as f:
+            translations[lang] = json.load(f)
+    return translations
 
 
 def create_app(config_class=Config):
@@ -185,13 +45,28 @@ def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
 
+    # Загрузка переводов
+    app.translations = _load_translations()
+
+    @app.context_processor
+    def inject_translator():
+        lang = request.cookies.get("lang", "ru")
+        if lang not in app.translations:
+            lang = "ru"
+        strings = app.translations[lang]
+
+        def _(key):
+            return strings.get(key, key)
+
+        return {"_": _, "current_lang": lang}
+
     # Инициализация БД
+    from flask_migrate import Migrate
+
     from models import db
 
     db.init_app(app)
-    with app.app_context():
-        db.create_all()
-        _run_migrations(db)
+    Migrate(app, db)
 
     # Регистрация маршрутов и обработчиков ошибок
     _register_routes(app)
@@ -206,15 +81,31 @@ def _register_error_handlers(app):
 
     @app.errorhandler(404)
     def not_found(e):
-        return render_template("error.html", code=404, message="Страница не найдена"), 404
+        return render_template("error.html", code=404, message=_t(app, "error_page_not_found")), 404
 
     @app.errorhandler(500)
     def internal_error(e):
-        return render_template("error.html", code=500, message="Внутренняя ошибка сервера"), 500
+        return render_template("error.html", code=500, message=_t(app, "error_internal")), 500
+
+
+def _t(app, key):
+    """Получить перевод для текущего языка (для использования в роутах)."""
+    lang = request.cookies.get("lang", "ru")
+    if lang not in app.translations:
+        lang = "ru"
+    return app.translations[lang].get(key, key)
 
 
 def _register_routes(app):
     """Регистрация маршрутов приложения."""
+
+    @app.route("/set-lang/<lang>")
+    def set_lang(lang):
+        if lang not in ("ru", "en"):
+            lang = "ru"
+        resp = make_response(redirect(request.referrer or url_for("index")))
+        resp.set_cookie("lang", lang, max_age=365 * 24 * 3600)
+        return resp
 
     @app.route("/")
     def index():
@@ -224,27 +115,21 @@ def _register_routes(app):
     def stats(username, year):
         from discogs_api import fetch_prices, sync_collection
         from image_analyzer import cache_covers, get_cached_cover_url, get_dominant_colors
-        from models import CachedResult, UserGoal, UserRelease, db
+        from models import CachedResult, UserRelease, db
         from stats_calculator import StatsCalculator
 
         # Проверяем параметр принудительного обновления
         force_refresh = request.args.get("refresh", "0") == "1"
-        goal = request.args.get("goal", type=int)
-
-        # Сохраняем цель если передана
-        if goal:
-            _save_goal(username, year, goal)
-
         # Синхронизируем коллекцию
         try:
             result = sync_collection(username, force_refresh=force_refresh)
         except Exception:
             logger.exception("Ошибка при синхронизации коллекции %s", username)
-            flash("Ошибка при загрузке данных из Discogs API", "error")
+            flash(_t(app, "flash_error_loading"), "error")
             return redirect(url_for("index"))
 
         if result is None:
-            flash(f"Не удалось загрузить коллекцию для пользователя {username}", "error")
+            flash(f"{_t(app, 'flash_no_collection')} {username}", "error")
             return redirect(url_for("index"))
 
         # Получаем релизы: year=0 — за всё время, иначе за конкретный год
@@ -254,8 +139,15 @@ def _register_routes(app):
         releases = query.order_by(UserRelease.date_added).all()
 
         if not releases:
-            label = "за всё время" if year == 0 else f"за {year} год"
-            flash(f"Нет данных {label} для пользователя {username}", "warning")
+            label = (
+                _t(app, "flash_no_data_all_time")
+                if year == 0
+                else f"{_t(app, 'flash_no_data_for_year').replace('{year}', str(year))}"
+            )
+            flash(
+                f"{_t(app, 'flash_no_data_for_period')} {label} {_t(app, 'flash_no_data_for_user')} {username}",
+                "warning",
+            )
             return redirect(url_for("index"))
 
         # Подгружаем цены — только если ещё не пытались для этого юзера/года
@@ -311,9 +203,6 @@ def _register_routes(app):
         # Локальные URL обложек (из кеша на диске)
         cover_urls = [get_cached_cover_url(url) for url in calc.cover_urls()]
 
-        # Получаем цель пользователя
-        user_goal = UserGoal.query.filter_by(username=username, year=year).first()
-
         # Список годов, за которые есть данные (для навигации)
         available_years = sorted(
             {
@@ -333,7 +222,6 @@ def _register_routes(app):
             heatmap_data=json.dumps(calc.heatmap_data()),
             cover_urls=cover_urls,
             dominant_colors=dominant_colors,
-            user_goal=user_goal,
             available_years=available_years,
         )
 
@@ -369,7 +257,7 @@ def _register_routes(app):
 
                             _sync_progress[username] = {
                                 "status": "error",
-                                "message": "Ошибка синхронизации",
+                                "message": _t(app, "sync_error"),
                             }
                             logger.exception("Ошибка фоновой синхронизации wantlist %s", username)
 
@@ -392,7 +280,7 @@ def _register_routes(app):
         )
 
         if not items:
-            flash(f"Wantlist пуст для пользователя {username}", "warning")
+            flash(f"{_t(app, 'flash_wantlist_empty')} {username}", "warning")
             return redirect(url_for("index"))
 
         # Группировка по master_release_id
@@ -412,6 +300,7 @@ def _register_routes(app):
             master_groups.append(
                 {
                     "master_id": mid,
+                    "discogs_id": first.discogs_id,
                     "title": master.title if master else first.title,
                     "artist": master.artist if master else first.artist,
                     "cover_url": first.cover_url,
@@ -496,7 +385,8 @@ def _register_routes(app):
 
     @app.route("/wishlist/<username>/master/<int:master_id>")
     def wishlist_master(username, master_id):
-        from models import MasterRelease, WantlistItem
+        from discogs_api import DiscogsClient
+        from models import MasterRelease, WantlistItem, db
 
         master = MasterRelease.query.get_or_404(master_id)
 
@@ -507,6 +397,24 @@ def _register_routes(app):
             .order_by(WantlistItem.date_added.desc())
             .all()
         )
+
+        # Обновляем community stats + marketplace + condition stats
+        client = DiscogsClient()
+        for item in items:
+            rel = item.release
+            try:
+                details = client.get_release_details(rel.discogs_id)
+                if details:
+                    community = details.get("community", {})
+                    rel.community_have = community.get("have")
+                    rel.community_want = community.get("want")
+                market = client.get_marketplace_stats(rel.discogs_id)
+                if market:
+                    rel.lowest_price = market.get("lowest_price", {}).get("value")
+                    rel.num_for_sale = market.get("num_for_sale")
+            except Exception:
+                pass
+        db.session.commit()
 
         return render_template(
             "wishlist_master.html",
@@ -558,6 +466,245 @@ def _register_routes(app):
 
         return jsonify(result)
 
+    @app.route("/api/release/<int:discogs_id>/images")
+    def release_images(discogs_id):
+        """Ленивая подгрузка изображений релиза."""
+        from models import Release, ReleaseImage, db
+
+        release = Release.query.filter_by(discogs_id=discogs_id).first()
+        if not release:
+            return jsonify({"error": "Release not found"}), 404
+
+        existing = (
+            ReleaseImage.query.filter_by(release_id=release.id)
+            .order_by(ReleaseImage.position)
+            .all()
+        )
+        if existing:
+            return jsonify([img.to_dict() for img in existing])
+
+        # Ленивая загрузка через API
+        from discogs_api import DiscogsClient, _save_release_images
+
+        client = DiscogsClient()
+        try:
+            data = client.get_release_details(discogs_id)
+            if data and data.get("images"):
+                _save_release_images(release, data["images"])
+                db.session.commit()
+                images = (
+                    ReleaseImage.query.filter_by(release_id=release.id)
+                    .order_by(ReleaseImage.position)
+                    .all()
+                )
+                return jsonify([img.to_dict() for img in images])
+        except Exception:
+            logger.debug("Не удалось загрузить изображения для релиза %d", discogs_id)
+
+        return jsonify([])
+
+    @app.route("/playlists")
+    def playlists():
+        from models import SpotifyPlaylist
+
+        items = SpotifyPlaylist.query.order_by(SpotifyPlaylist.created_at.desc()).all()
+        return render_template("playlists.html", playlists=items)
+
+    @app.route("/playlists", methods=["POST"])
+    def playlists_add():
+        from spotify_api import sync_playlist
+
+        url = request.form.get("url", "").strip()
+        if not url:
+            flash(_t(app, "playlist_enter_url"), "error")
+            return redirect(url_for("playlists"))
+
+        try:
+            playlist = sync_playlist(url)
+        except Exception:
+            logger.exception("Ошибка при синхронизации плейлиста")
+            flash(_t(app, "playlist_sync_error"), "error")
+            return redirect(url_for("playlists"))
+
+        if playlist is None:
+            flash(_t(app, "playlist_invalid_url"), "error")
+            return redirect(url_for("playlists"))
+
+        return redirect(url_for("playlist_detail", playlist_id=playlist.id))
+
+    @app.route("/playlists/<int:playlist_id>")
+    def playlist_detail(playlist_id):
+        from models import PlaylistAlbum, SpotifyPlaylist, VinylSearchResult
+
+        playlist = SpotifyPlaylist.query.get_or_404(playlist_id)
+        pa_items = (
+            PlaylistAlbum.query.filter_by(playlist_id=playlist.id).order_by(PlaylistAlbum.id).all()
+        )
+
+        albums = []
+        for pa in pa_items:
+            album = pa.album
+            track_names = json.loads(pa.track_names) if pa.track_names else []
+            vinyl = VinylSearchResult.query.filter_by(album_id=album.id).all()
+            albums.append(
+                {
+                    "album": album,
+                    "track_names": track_names,
+                    "vinyl_results": vinyl,
+                }
+            )
+
+        return render_template(
+            "playlist_detail.html",
+            playlist=playlist,
+            albums=albums,
+        )
+
+    @app.route("/playlists/<int:playlist_id>/album/<int:album_id>")
+    def playlist_album(playlist_id, album_id):
+        from models import PlaylistAlbum, SpotifyAlbum, SpotifyPlaylist, VinylSearchResult
+
+        playlist = SpotifyPlaylist.query.get_or_404(playlist_id)
+        album = SpotifyAlbum.query.get_or_404(album_id)
+        pa = PlaylistAlbum.query.filter_by(playlist_id=playlist.id, album_id=album.id).first()
+        track_names = json.loads(pa.track_names) if pa and pa.track_names else []
+        vinyl_results = VinylSearchResult.query.filter_by(album_id=album.id).all()
+
+        return render_template(
+            "playlist_album.html",
+            playlist=playlist,
+            album=album,
+            track_names=track_names,
+            vinyl_results=vinyl_results,
+        )
+
+    @app.route("/playlists/<int:playlist_id>/delete", methods=["POST"])
+    def playlist_delete(playlist_id):
+        from models import SpotifyPlaylist, db
+
+        playlist = SpotifyPlaylist.query.get_or_404(playlist_id)
+        db.session.delete(playlist)
+        db.session.commit()
+        return redirect(url_for("playlists"))
+
+    # Прогресс поиска винилов по playlist_id
+    _vinyl_search_progress = {}
+    _vinyl_search_db_lock = threading.Lock()
+
+    @app.route("/api/playlists/<int:playlist_id>/search-vinyl", methods=["POST"])
+    def search_vinyl_start(playlist_id):
+        from models import PlaylistAlbum, SpotifyPlaylist, VinylSearchResult, db
+
+        playlist = SpotifyPlaylist.query.get_or_404(playlist_id)
+
+        if _vinyl_search_progress.get(playlist_id, {}).get("status") == "searching":
+            return jsonify({"status": "already_running"})
+
+        _vinyl_search_progress[playlist_id] = {"status": "searching", "current": 0, "total": 0}
+
+        def _search_album(album_id, artist, name):
+            """Поиск винилов для одного альбома. Возвращает (album_id, vsr_list)."""
+            from discogs_api import DiscogsClient, _build_format_description
+
+            client = DiscogsClient()
+            results = client.search_vinyl(artist, name)
+            vsr_list = []
+            for r in results[:3]:
+                rid = r.get("id")
+                cover = r.get("cover_image", "")
+                if not cover or "spacer" in cover:
+                    cover = r.get("thumb", "")
+                images_list = []
+                lowest_price = None
+                num_for_sale = None
+                fmt_desc = ", ".join(r.get("format", []))
+
+                if rid:
+                    try:
+                        details = client.get_release_details(rid)
+                        if details:
+                            imgs = details.get("images", [])
+                            images_list = [
+                                img.get("uri", img.get("resource_url", ""))
+                                for img in imgs
+                                if img.get("uri") or img.get("resource_url")
+                            ]
+                            if not cover and images_list:
+                                cover = images_list[0]
+                            num_for_sale = details.get("num_for_sale")
+                            lp = details.get("lowest_price")
+                            if lp is not None:
+                                lowest_price = float(lp)
+                            if not fmt_desc:
+                                fmt_desc = _build_format_description(details.get("formats", []))
+                    except Exception:
+                        logger.debug("Не удалось получить детали релиза %s", rid)
+
+                vsr_list.append(
+                    VinylSearchResult(
+                        album_id=album_id,
+                        discogs_id=rid,
+                        discogs_url=f"https://www.discogs.com/release/{rid or ''}",
+                        title=r.get("title", ""),
+                        format_description=fmt_desc,
+                        label=", ".join(r.get("label", [])),
+                        country=r.get("country", ""),
+                        year=int(r["year"]) if r.get("year") else None,
+                        cover_url=cover if cover and "spacer" not in cover else "",
+                        images_json=json.dumps(images_list) if images_list else None,
+                        lowest_price=lowest_price,
+                        num_for_sale=num_for_sale,
+                    )
+                )
+            return album_id, vsr_list
+
+        def _bg_search():
+            with app.app_context():
+                try:
+                    pa_items = PlaylistAlbum.query.filter_by(playlist_id=playlist.id).all()
+                    to_search = []
+                    for pa in pa_items:
+                        album = pa.album
+                        if not VinylSearchResult.query.filter_by(album_id=album.id).first():
+                            to_search.append((album.id, album.artist, album.name))
+                    total = len(pa_items)
+                    done_count = total - len(to_search)
+                    _vinyl_search_progress[playlist_id] = {
+                        "status": "searching",
+                        "current": done_count,
+                        "total": total,
+                    }
+
+                    with ThreadPoolExecutor(max_workers=3) as executor:
+                        futures = {
+                            executor.submit(_search_album, aid, art, nm): aid
+                            for aid, art, nm in to_search
+                        }
+                        for future in as_completed(futures):
+                            album_id, vsr_list = future.result()
+                            with _vinyl_search_db_lock:
+                                for vsr in vsr_list:
+                                    db.session.add(vsr)
+                                db.session.commit()
+                            done_count += 1
+                            _vinyl_search_progress[playlist_id] = {
+                                "status": "searching",
+                                "current": done_count,
+                                "total": total,
+                            }
+
+                    _vinyl_search_progress[playlist_id] = {"status": "done"}
+                except Exception:
+                    logger.exception("Ошибка поиска винилов для плейлиста %d", playlist_id)
+                    _vinyl_search_progress[playlist_id] = {"status": "error"}
+
+        threading.Thread(target=_bg_search, daemon=True).start()
+        return jsonify({"status": "started"})
+
+    @app.route("/api/playlists/<int:playlist_id>/search-status")
+    def search_vinyl_status(playlist_id):
+        return jsonify(_vinyl_search_progress.get(playlist_id, {"status": "idle"}))
+
     @app.route("/compare/<username>")
     def compare(username):
         from models import UserRelease
@@ -579,9 +726,7 @@ def _register_routes(app):
         )
 
         if not available_years:
-            flash(
-                f"Нет данных для пользователя {username}. Сначала загрузите статистику.", "warning"
-            )
+            flash(_t(app, "flash_no_user_data").replace("{username}", username), "warning")
             return redirect(url_for("index"))
 
         stats1 = None
@@ -606,18 +751,6 @@ def _register_routes(app):
             stats1=stats1,
             stats2=stats2,
         )
-
-
-def _save_goal(username, year, target_count):
-    """Сохраняет или обновляет цель пользователя."""
-    from models import UserGoal, db
-
-    existing = UserGoal.query.filter_by(username=username, year=year).first()
-    if existing:
-        existing.target_count = target_count
-    else:
-        db.session.add(UserGoal(username=username, year=year, target_count=target_count))
-    db.session.commit()
 
 
 if __name__ == "__main__":

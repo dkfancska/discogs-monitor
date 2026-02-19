@@ -69,6 +69,9 @@ tests/              — pytest
 python app.py          # запуск
 pytest tests/          # тесты
 ruff check . && ruff format .  # линт
+flask db migrate -m "описание"  # новая миграция
+flask db upgrade       # применить миграции
+flask db current       # текущая версия
 ```# Response Rules (ALWAYS FOLLOW)
 - Отвечай кратко, сразу код
 - Не повторяй задание обратно
@@ -140,4 +143,7 @@ tests/              — pytest
 python app.py          # запуск
 pytest tests/          # тесты
 ruff check . && ruff format .  # линт
+flask db migrate -m "описание"  # новая миграция
+flask db upgrade       # применить миграции
+flask db current       # текущая версия
 ```
