@@ -2,13 +2,15 @@
 
 import json
 import logging
+import re
+import threading
 import time
 from datetime import datetime
 
 import requests
 
 from config import Config
-from models import MasterRelease, Release, UserRelease, WantlistItem, db
+from models import MasterRelease, Release, ReleaseImage, UserRelease, WantlistItem, db
 
 logger = logging.getLogger(__name__)
 
@@ -17,6 +19,20 @@ BASE_URL = "https://api.discogs.com"
 
 # Прогресс синхронизации wantlist по username
 _sync_progress = {}
+
+# Убирает (Deluxe Edition), (Special Edition) и подобное из названия для поиска
+_EDITION_SUFFIX_RE = re.compile(
+    r"\s*\([^)]*(?:deluxe|special|remastered?|expanded|anniversary|bonus|limited|collector)[^)]*\)\s*",
+    re.IGNORECASE,
+)
+
+
+def _clean_title_for_search(title):
+    """Удаляет edition-суффиксы из названия для улучшения поиска."""
+    if not title:
+        return title
+    cleaned = _EDITION_SUFFIX_RE.sub(" ", title)
+    return " ".join(cleaned.split()).strip()
 
 
 def get_sync_progress(username):
@@ -31,6 +47,8 @@ class DiscogsClient:
         self.token = token or Config.DISCOGS_PERSONAL_TOKEN
         self.user_agent = Config.DISCOGS_USER_AGENT
         self.rate_limit_delay = Config.DISCOGS_RATE_LIMIT_DELAY
+        self._request_lock = threading.Lock()
+        self._last_request_time = 0.0
         self.session = requests.Session()
         self.session.headers.update(
             {
@@ -42,7 +60,12 @@ class DiscogsClient:
     def _request(self, url, params=None):
         """Выполняет GET-запрос с обработкой rate limit."""
         try:
-            response = self.session.get(url, params=params, timeout=30)
+            with self._request_lock:
+                elapsed = time.time() - self._last_request_time
+                if elapsed < self.rate_limit_delay:
+                    time.sleep(self.rate_limit_delay - elapsed)
+                response = self.session.get(url, params=params, timeout=30)
+                self._last_request_time = time.time()
 
             # Обработка rate limit
             remaining = int(response.headers.get("X-Discogs-Ratelimit-Remaining", 60))
@@ -132,6 +155,26 @@ class DiscogsClient:
         url = f"{BASE_URL}/marketplace/stats/{release_id}"
         return self._request(url)
 
+    def search_vinyl(self, artist, album):
+        """Ищет виниловые издания на Discogs.
+
+        Returns:
+            список релизов или пустой список
+        """
+        album = _clean_title_for_search(album) or album
+        url = f"{BASE_URL}/database/search"
+        params = {
+            "type": "release",
+            "format": "Vinyl",
+            "artist": artist,
+            "release_title": album,
+            "per_page": 10,
+        }
+        data = self._request(url, params)
+        if not data:
+            return []
+        return data.get("results", [])
+
     def get_wantlist_items(self, username, page=1, per_page=100):
         """Получает страницу списка желаний пользователя."""
         url = f"{BASE_URL}/users/{username}/wants"
@@ -169,6 +212,23 @@ class DiscogsClient:
 
         logger.info("Всего загружено %d want-элементов для %s", len(all_wants), username)
         return all_wants
+
+
+def _save_release_images(release, images_data):
+    """Сохраняет изображения релиза в БД, если ещё не сохранены."""
+    if not images_data or ReleaseImage.query.filter_by(release_id=release.id).first():
+        return
+    for pos, img in enumerate(images_data):
+        ri = ReleaseImage(
+            release_id=release.id,
+            image_url=img.get("uri", img.get("resource_url", "")),
+            thumbnail_url=img.get("uri150", ""),
+            image_type=img.get("type", "secondary"),
+            width=img.get("width"),
+            height=img.get("height"),
+            position=pos,
+        )
+        db.session.add(ri)
 
 
 def _build_format_description(formats):
@@ -349,6 +409,7 @@ def sync_wantlist(username, force_refresh=False):
                         full_desc = _build_format_description(full_data.get("formats", []))
                         if full_desc and full_desc != existing_release.format_type:
                             existing_release.format_description = full_desc
+                        _save_release_images(existing_release, full_data.get("images", []))
                     time.sleep(client.rate_limit_delay)
                 except Exception:
                     logger.debug(
