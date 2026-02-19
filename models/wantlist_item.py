@@ -33,6 +33,9 @@ class WantlistItem(db.Model):
     format_description = association_proxy("release", "format_description")
     country = association_proxy("release", "country")
     community_have = association_proxy("release", "community_have")
+    community_want = association_proxy("release", "community_want")
+    lowest_price = association_proxy("release", "lowest_price")
+    num_for_sale = association_proxy("release", "num_for_sale")
 
     @property
     def release_year(self):

@@ -25,11 +25,19 @@ class Release(db.Model):
 
     # Статистика и медиа
     community_have = db.Column(db.Integer)  # кол-во копий в Discogs
+    community_want = db.Column(db.Integer)  # кол-во в вишлистах
+    lowest_price = db.Column(db.Float)  # минимальная цена на маркетплейсе
+    num_for_sale = db.Column(db.Integer)  # кол-во на продаже
     cover_url = db.Column(db.String(1000))
 
     # Связь с мастер-релизом
     master_release_id = db.Column(db.Integer, db.ForeignKey("master_releases.id"), nullable=True)
     master_release = db.relationship("MasterRelease", back_populates="releases", lazy="joined")
+
+    # Изображения релиза
+    images = db.relationship(
+        "ReleaseImage", back_populates="release", lazy="select", order_by="ReleaseImage.position"
+    )
 
     # Связь с пользователями
     user_releases = db.relationship("UserRelease", back_populates="release", lazy="select")
