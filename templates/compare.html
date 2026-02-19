@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 
-{% block title %}Сравнение лет — {{ username }}{% endblock %}
+{% block title %}{{ _('compare_title') }} — {{ username }}{% endblock %}
 
 {% block content %}
 <div class="text-center mb-8" data-aos="fade-down">
     <h1 class="text-4xl font-extrabold mb-2">
         <span class="bg-gradient-to-r from-violet-500 to-cyan-500 bg-clip-text text-transparent">
-            Сравнение лет
+            {{ _('compare_title') }}
         </span>
     </h1>
     <h2 class="text-xl dark:text-slate-400 text-gray-500 font-medium">{{ username }}</h2>
@@ -18,20 +18,20 @@
         <form method="get" class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl p-6">
             <div class="grid grid-cols-[1fr_1fr_auto] gap-4 items-end">
                 <div>
-                    <label class="block text-sm font-medium dark:text-slate-300 text-gray-700 mb-1.5">Год 1</label>
+                    <label class="block text-sm font-medium dark:text-slate-300 text-gray-700 mb-1.5">{{ _('label_year1') }}</label>
                     <select name="year1" required
                             class="w-full px-4 py-2.5 rounded-xl dark:bg-white/5 bg-gray-50 border dark:border-white/10 border-gray-300 dark:text-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-violet-500/50 focus:border-violet-500 transition-all duration-200">
-                        <option value="" class="dark:bg-surface-card bg-white">Выбери</option>
+                        <option value="" class="dark:bg-surface-card bg-white">{{ _('option_select') }}</option>
                         {% for y in available_years %}
                         <option value="{{ y }}" {{ 'selected' if y == year1 }} class="dark:bg-surface-card bg-white">{{ y }}</option>
                         {% endfor %}
                     </select>
                 </div>
                 <div>
-                    <label class="block text-sm font-medium dark:text-slate-300 text-gray-700 mb-1.5">Год 2</label>
+                    <label class="block text-sm font-medium dark:text-slate-300 text-gray-700 mb-1.5">{{ _('label_year2') }}</label>
                     <select name="year2" required
                             class="w-full px-4 py-2.5 rounded-xl dark:bg-white/5 bg-gray-50 border dark:border-white/10 border-gray-300 dark:text-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-violet-500/50 focus:border-violet-500 transition-all duration-200">
-                        <option value="" class="dark:bg-surface-card bg-white">Выбери</option>
+                        <option value="" class="dark:bg-surface-card bg-white">{{ _('option_select') }}</option>
                         {% for y in available_years %}
                         <option value="{{ y }}" {{ 'selected' if y == year2 }} class="dark:bg-surface-card bg-white">{{ y }}</option>
                         {% endfor %}
@@ -39,7 +39,7 @@
                 </div>
                 <button type="submit"
                         class="py-2.5 px-6 rounded-xl font-semibold text-white bg-gradient-to-r from-violet-600 to-cyan-600 hover:from-violet-500 hover:to-cyan-500 focus:outline-none focus:ring-2 focus:ring-violet-500/50 transition-all duration-200 shadow-lg shadow-violet-500/25">
-                    Сравнить
+                    {{ _('btn_compare') }}
                 </button>
             </div>
         </form>
@@ -49,23 +49,23 @@
 {% if stats1 and stats2 %}
 <!-- Key metrics comparison -->
 <div class="grid md:grid-cols-2 gap-6 mb-10" data-aos="fade-up">
-    <h3 class="md:col-span-2 text-lg font-semibold dark:text-slate-200 text-gray-800 text-center">Основные показатели</h3>
+    <h3 class="md:col-span-2 text-lg font-semibold dark:text-slate-200 text-gray-800 text-center">{{ _('key_metrics') }}</h3>
 
     <div class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl p-6 text-center">
         <h4 class="text-lg font-bold bg-gradient-to-r from-violet-500 to-cyan-500 bg-clip-text text-transparent mb-2">{{ year1 }}</h4>
         <div class="text-4xl font-extrabold bg-gradient-to-r from-violet-500 to-cyan-500 bg-clip-text text-transparent">
             {{ stats1.total_count }}
         </div>
-        <div class="text-xs uppercase tracking-wider dark:text-slate-400 text-gray-500 mt-1 mb-4">Релизов</div>
+        <div class="text-xs uppercase tracking-wider dark:text-slate-400 text-gray-500 mt-1 mb-4">{{ _('stat_releases_label') }}</div>
         <div class="border-t dark:border-white/10 border-gray-200 pt-4">
             <div class="grid grid-cols-2 gap-4 text-center">
                 <div>
                     <p class="font-semibold dark:text-slate-200 text-gray-800">{{ stats1.basic.most_active_month }}</p>
-                    <p class="text-xs dark:text-slate-500 text-gray-400">Активный месяц</p>
+                    <p class="text-xs dark:text-slate-500 text-gray-400">{{ _('active_month') }}</p>
                 </div>
                 <div>
-                    <p class="font-semibold dark:text-slate-200 text-gray-800">{{ stats1.streak.days }} дн.</p>
-                    <p class="text-xs dark:text-slate-500 text-gray-400">Макс. streak</p>
+                    <p class="font-semibold dark:text-slate-200 text-gray-800">{{ stats1.streak.days }} {{ _('days_suffix') }}</p>
+                    <p class="text-xs dark:text-slate-500 text-gray-400">{{ _('max_streak') }}</p>
                 </div>
             </div>
         </div>
@@ -76,16 +76,16 @@
         <div class="text-4xl font-extrabold bg-gradient-to-r from-pink-500 to-violet-500 bg-clip-text text-transparent">
             {{ stats2.total_count }}
         </div>
-        <div class="text-xs uppercase tracking-wider dark:text-slate-400 text-gray-500 mt-1 mb-4">Релизов</div>
+        <div class="text-xs uppercase tracking-wider dark:text-slate-400 text-gray-500 mt-1 mb-4">{{ _('stat_releases_label') }}</div>
         <div class="border-t dark:border-white/10 border-gray-200 pt-4">
             <div class="grid grid-cols-2 gap-4 text-center">
                 <div>
                     <p class="font-semibold dark:text-slate-200 text-gray-800">{{ stats2.basic.most_active_month }}</p>
-                    <p class="text-xs dark:text-slate-500 text-gray-400">Активный месяц</p>
+                    <p class="text-xs dark:text-slate-500 text-gray-400">{{ _('active_month') }}</p>
                 </div>
                 <div>
-                    <p class="font-semibold dark:text-slate-200 text-gray-800">{{ stats2.streak.days }} дн.</p>
-                    <p class="text-xs dark:text-slate-500 text-gray-400">Макс. streak</p>
+                    <p class="font-semibold dark:text-slate-200 text-gray-800">{{ stats2.streak.days }} {{ _('days_suffix') }}</p>
+                    <p class="text-xs dark:text-slate-500 text-gray-400">{{ _('max_streak') }}</p>
                 </div>
             </div>
         </div>
@@ -94,7 +94,7 @@
 
 <!-- Monthly comparison chart -->
 <div class="mb-10 border-b dark:border-white/5 border-gray-100 pb-10" data-aos="fade-up">
-    <h3 class="text-lg font-semibold dark:text-slate-200 text-gray-800 mb-4">Помесячное сравнение</h3>
+    <h3 class="text-lg font-semibold dark:text-slate-200 text-gray-800 mb-4">{{ _('monthly_comparison') }}</h3>
     <div class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl p-6">
         <canvas id="compareMonthlyChart" height="120"></canvas>
     </div>
@@ -104,7 +104,7 @@
 <div class="mb-10 border-b dark:border-white/5 border-gray-100 pb-10" data-aos="fade-up">
     <div class="grid md:grid-cols-2 gap-6">
         <div>
-            <h4 class="text-lg font-semibold dark:text-slate-200 text-gray-800 mb-3">Топ жанров {{ year1 }}</h4>
+            <h4 class="text-lg font-semibold dark:text-slate-200 text-gray-800 mb-3">{{ _('top_genres_year') }} {{ year1 }}</h4>
             <div class="space-y-2">
                 {% for label in stats1.genres.labels %}
                 <div class="flex items-center justify-between dark:bg-white/5 bg-gray-50 rounded-xl px-4 py-2.5 border dark:border-white/5 border-gray-100">
@@ -117,7 +117,7 @@
             </div>
         </div>
         <div>
-            <h4 class="text-lg font-semibold dark:text-slate-200 text-gray-800 mb-3">Топ жанров {{ year2 }}</h4>
+            <h4 class="text-lg font-semibold dark:text-slate-200 text-gray-800 mb-3">{{ _('top_genres_year') }} {{ year2 }}</h4>
             <div class="space-y-2">
                 {% for label in stats2.genres.labels %}
                 <div class="flex items-center justify-between dark:bg-white/5 bg-gray-50 rounded-xl px-4 py-2.5 border dark:border-white/5 border-gray-100">
@@ -134,17 +134,17 @@
 
 <!-- Vintage comparison -->
 <div class="mb-10 border-b dark:border-white/5 border-gray-100 pb-10" data-aos="fade-up">
-    <h3 class="text-lg font-semibold dark:text-slate-200 text-gray-800 mb-4">Винтажность</h3>
+    <h3 class="text-lg font-semibold dark:text-slate-200 text-gray-800 mb-4">{{ _('vintage_label') }}</h3>
     <div class="grid md:grid-cols-2 gap-6">
         <div class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl p-5 text-center">
             <h5 class="font-bold bg-gradient-to-r from-violet-500 to-cyan-500 bg-clip-text text-transparent mb-3">{{ year1 }}</h5>
-            <p class="dark:text-slate-300 text-gray-600">Средний год выпуска: <strong class="dark:text-slate-100 text-gray-900">{{ stats1.vintage.average_year }}</strong></p>
-            <p class="dark:text-slate-300 text-gray-600">Средний возраст: <strong class="dark:text-slate-100 text-gray-900">{{ stats1.vintage.average_age }} лет</strong></p>
+            <p class="dark:text-slate-300 text-gray-600">{{ _('avg_release_year') }}: <strong class="dark:text-slate-100 text-gray-900">{{ stats1.vintage.average_year }}</strong></p>
+            <p class="dark:text-slate-300 text-gray-600">{{ _('avg_age') }}: <strong class="dark:text-slate-100 text-gray-900">{{ stats1.vintage.average_age }} {{ _('years_suffix') }}</strong></p>
         </div>
         <div class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl p-5 text-center">
             <h5 class="font-bold bg-gradient-to-r from-pink-500 to-violet-500 bg-clip-text text-transparent mb-3">{{ year2 }}</h5>
-            <p class="dark:text-slate-300 text-gray-600">Средний год выпуска: <strong class="dark:text-slate-100 text-gray-900">{{ stats2.vintage.average_year }}</strong></p>
-            <p class="dark:text-slate-300 text-gray-600">Средний возраст: <strong class="dark:text-slate-100 text-gray-900">{{ stats2.vintage.average_age }} лет</strong></p>
+            <p class="dark:text-slate-300 text-gray-600">{{ _('avg_release_year') }}: <strong class="dark:text-slate-100 text-gray-900">{{ stats2.vintage.average_year }}</strong></p>
+            <p class="dark:text-slate-300 text-gray-600">{{ _('avg_age') }}: <strong class="dark:text-slate-100 text-gray-900">{{ stats2.vintage.average_age }} {{ _('years_suffix') }}</strong></p>
         </div>
     </div>
 </div>
@@ -153,24 +153,24 @@
 <div class="text-center flex flex-wrap justify-center gap-3" data-aos="fade-up">
     <a href="{{ url_for('stats', username=username, year=year1) }}"
        class="px-5 py-2 rounded-full text-sm font-medium dark:bg-white/5 bg-gray-100 dark:text-violet-400 text-violet-600 dark:hover:bg-white/10 hover:bg-gray-200 border dark:border-violet-500/20 border-violet-200 transition-all duration-200">
-        Подробно за {{ year1 }}
+        {{ _('detailed_for') }} {{ year1 }}
     </a>
     <a href="{{ url_for('stats', username=username, year=year2) }}"
        class="px-5 py-2 rounded-full text-sm font-medium dark:bg-white/5 bg-gray-100 dark:text-pink-400 text-pink-600 dark:hover:bg-white/10 hover:bg-gray-200 border dark:border-pink-500/20 border-pink-200 transition-all duration-200">
-        Подробно за {{ year2 }}
+        {{ _('detailed_for') }} {{ year2 }}
     </a>
 </div>
 
 {% elif year1 or year2 %}
 <div class="dark:bg-yellow-500/10 bg-yellow-50 border dark:border-yellow-500/20 border-yellow-200 rounded-xl px-4 py-3 text-center dark:text-yellow-300 text-yellow-700 text-sm font-medium">
-    Выберите оба года для сравнения.
+    {{ _('select_both_years') }}
 </div>
 {% endif %}
 
 <div class="text-center mt-8">
     <a href="{{ url_for('index') }}"
        class="px-5 py-2 rounded-full text-sm font-medium dark:bg-white/5 bg-gray-100 dark:text-slate-300 text-gray-600 dark:hover:bg-white/10 hover:bg-gray-200 border dark:border-white/10 border-gray-200 transition-all duration-200">
-        На главную
+        {{ _('btn_home') }}
     </a>
 </div>
 {% endblock %}

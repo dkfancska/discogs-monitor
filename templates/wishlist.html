@@ -5,7 +5,7 @@
 {% block fullwidth %}
 <div class="dark:bg-gradient-to-b dark:from-violet-950/20 dark:to-surface bg-gradient-to-b from-violet-50 to-white py-16">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 mb-3 font-medium">Wishlist</p>
+        <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 mb-3 font-medium">{{ _('wishlist_label') }}</p>
         <h1 class="text-4xl sm:text-5xl font-extrabold bg-gradient-to-r from-violet-500 to-cyan-500 bg-clip-text text-transparent mb-4">
             {{ username }}
         </h1>
@@ -17,7 +17,7 @@
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                 </svg>
                 <p id="syncText" class="dark:text-slate-300 text-gray-600 text-sm font-medium">
-                    Синхронизация вишлиста...
+                    {{ _('sync_wishlist') }}
                 </p>
             </div>
             <div class="w-full dark:bg-white/10 bg-gray-200 rounded-full h-2 overflow-hidden">
@@ -27,14 +27,14 @@
         </div>
         {% else %}
         <p class="dark:text-slate-400 text-gray-500 text-lg mb-6">
-            {{ total_count }} {{ "релиз" if total_count == 1 else "релизов" }} в списке желаний
+            {{ total_count }} {{ _('release_in_wishlist') if total_count == 1 else _('releases_in_wishlist') }}
         </p>
         <a href="{{ url_for('wishlist', username=username, refresh=1) }}"
            class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium dark:text-amber-400 text-amber-600 dark:hover:text-amber-300 hover:text-amber-700 dark:bg-amber-500/10 bg-amber-50 border dark:border-amber-500/20 border-amber-200 hover:dark:border-amber-500/40 hover:border-amber-300 transition-all duration-200">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
             </svg>
-            Обновить
+            {{ _('btn_refresh') }}
         </a>
         {% endif %}
     </div>
@@ -42,36 +42,78 @@
 {% endblock %}
 
 {% block content %}
+{% if not loading %}
+<!-- Поиск и сортировка -->
+<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mb-8">
+    <div class="relative flex-1">
+        <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 dark:text-slate-500 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        <input id="searchInput" type="text" placeholder="{{ _('search_placeholder') }}"
+               class="w-full pl-10 pr-4 py-2.5 rounded-xl dark:bg-white/5 bg-white border dark:border-white/10 border-gray-200 dark:text-white text-gray-900 text-sm placeholder:dark:text-slate-500 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-violet-500/50 focus:border-violet-500/50 transition-all">
+    </div>
+    <div class="flex items-center gap-1.5">
+        <span class="text-xs dark:text-slate-500 text-gray-400 mr-1 shrink-0">{{ _('sort_label') }}</span>
+        <button onclick="sortCards('title')" data-sort="title"
+                class="sort-btn px-3 py-1.5 rounded-lg text-xs font-medium dark:bg-white/5 bg-gray-100 dark:text-slate-400 text-gray-500 border dark:border-white/10 border-gray-200 hover:dark:border-violet-500/50 hover:border-violet-300 transition-all">
+            {{ _('sort_title') }}
+        </button>
+        <button onclick="sortCards('artist')" data-sort="artist"
+                class="sort-btn px-3 py-1.5 rounded-lg text-xs font-medium dark:bg-white/5 bg-gray-100 dark:text-slate-400 text-gray-500 border dark:border-white/10 border-gray-200 hover:dark:border-violet-500/50 hover:border-violet-300 transition-all">
+            {{ _('sort_artist') }}
+        </button>
+        <button onclick="sortCards('year')" data-sort="year"
+                class="sort-btn px-3 py-1.5 rounded-lg text-xs font-medium dark:bg-white/5 bg-gray-100 dark:text-slate-400 text-gray-500 border dark:border-white/10 border-gray-200 hover:dark:border-violet-500/50 hover:border-violet-300 transition-all">
+            {{ _('sort_year') }}
+        </button>
+        <button onclick="sortCards('count')" data-sort="count"
+                class="sort-btn px-3 py-1.5 rounded-lg text-xs font-medium dark:bg-white/5 bg-gray-100 dark:text-slate-400 text-gray-500 border dark:border-white/10 border-gray-200 hover:dark:border-violet-500/50 hover:border-violet-300 transition-all">
+            {{ _('sort_variants') }}
+        </button>
+    </div>
+</div>
+{% endif %}
+
+<div id="content-sections">
 <!-- Палитра цветов (загружается в фоне) -->
 <section id="colorPalette" class="mb-12 hidden">
-    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">Палитра</p>
-    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-6">Цвета вашего вишлиста</h3>
+    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">{{ _('section_palette') }}</p>
+    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-6">{{ _('wishlist_palette_title') }}</h3>
     <div id="colorGrid" class="flex gap-5 flex-wrap"></div>
 </section>
 
 <!-- Мастер-релизы -->
 {% if master_groups %}
 <section class="mb-12">
-    <h2 class="text-2xl font-bold dark:text-white text-gray-900 mb-6">Мастер-релизы</h2>
+    <h2 class="text-2xl font-bold dark:text-white text-gray-900 mb-6">{{ _('master_releases') }}</h2>
     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
         {% for group in master_groups %}
-        <a href="{{ url_for('wishlist_master', username=username, master_id=group.master_id) }}"
-           class="group dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl overflow-hidden hover:dark:border-violet-500/50 hover:border-violet-300 transition-all duration-300"
-           data-aos="fade-up" data-aos-delay="{{ loop.index0 % 5 * 50 }}">
-            <div class="aspect-square overflow-hidden">
+        <div class="wl-card dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl overflow-hidden hover:dark:border-violet-500/50 hover:border-violet-300 transition-all duration-300"
+             data-title="{{ group.title|lower }}" data-artist="{{ group.artist|lower }}" data-year="{{ group.year or 0 }}" data-count="{{ group.count }}"
+             data-aos="fade-up" data-aos-delay="{{ loop.index0 % 5 * 50 }}">
+            <div class="aspect-square overflow-hidden relative group carousel" data-discogs-id="{{ group.discogs_id }}">
                 {% if group.cover_url %}
                 <img src="{{ group.cover_url }}" alt="{{ group.title }}"
-                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                     class="carousel-slide w-full h-full object-cover active"
                      loading="lazy">
                 {% else %}
-                <div class="w-full h-full flex items-center justify-center dark:bg-white/5 bg-gray-100">
+                <div class="carousel-slide w-full h-full flex items-center justify-center dark:bg-white/5 bg-gray-100 active">
                     <svg class="w-12 h-12 dark:text-slate-600 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
                     </svg>
                 </div>
                 {% endif %}
+                <button class="carousel-btn carousel-prev absolute left-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                        onclick="event.preventDefault(); carouselNav(this.closest('.carousel'), -1)">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                </button>
+                <button class="carousel-btn carousel-next absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                        onclick="event.preventDefault(); carouselNav(this.closest('.carousel'), 1)">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                </button>
+                <div class="carousel-dots absolute bottom-1.5 left-1/2 -translate-x-1/2 flex gap-1 z-10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
             </div>
-            <div class="p-3">
+            <a href="{{ url_for('wishlist_master', username=username, master_id=group.master_id) }}" class="block p-3">
                 <h3 class="font-semibold dark:text-white text-gray-900 text-sm truncate">{{ group.title }}</h3>
                 <p class="text-xs dark:text-slate-400 text-gray-500 truncate mt-0.5">{{ group.artist }}</p>
                 <div class="flex items-center justify-between mt-2">
@@ -81,11 +123,11 @@
                     <span></span>
                     {% endif %}
                     <span class="text-xs px-2 py-0.5 rounded-full dark:bg-violet-500/20 bg-violet-100 dark:text-violet-300 text-violet-700 font-medium">
-                        {{ group.count }} {{ "вариант" if group.count == 1 else "варианта" if group.count < 5 else "вариантов" }}
+                        {{ group.count }} {{ _('variant_1') if group.count == 1 else _('variant_2_4') if group.count < 5 else _('variant_5plus') }}
                     </span>
                 </div>
-            </div>
-        </a>
+            </a>
+        </div>
         {% endfor %}
     </div>
 </section>
@@ -94,23 +136,33 @@
 <!-- Без мастер-релиза -->
 {% if no_master %}
 <section>
-    <h2 class="text-2xl font-bold dark:text-white text-gray-900 mb-6">Без мастер-релиза</h2>
+    <h2 class="text-2xl font-bold dark:text-white text-gray-900 mb-6">{{ _('no_master_release') }}</h2>
     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
         {% for item in no_master %}
-        <div class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl overflow-hidden"
+        <div class="wl-card dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl overflow-hidden"
+             data-title="{{ item.title|lower }}" data-artist="{{ item.artist|lower }}" data-year="{{ item.release_year or 0 }}" data-count="0"
              data-aos="fade-up" data-aos-delay="{{ loop.index0 % 5 * 50 }}">
-            <div class="aspect-square overflow-hidden">
+            <div class="aspect-square overflow-hidden relative group carousel" data-discogs-id="{{ item.discogs_id }}">
                 {% if item.cover_url %}
                 <img src="{{ item.cover_url }}" alt="{{ item.title }}"
-                     class="w-full h-full object-cover"
+                     class="carousel-slide w-full h-full object-cover active"
                      loading="lazy">
                 {% else %}
-                <div class="w-full h-full flex items-center justify-center dark:bg-white/5 bg-gray-100">
+                <div class="carousel-slide w-full h-full flex items-center justify-center dark:bg-white/5 bg-gray-100 active">
                     <svg class="w-12 h-12 dark:text-slate-600 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
                     </svg>
                 </div>
                 {% endif %}
+                <button class="carousel-btn carousel-prev absolute left-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                        onclick="carouselNav(this.closest('.carousel'), -1)">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                </button>
+                <button class="carousel-btn carousel-next absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                        onclick="carouselNav(this.closest('.carousel'), 1)">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                </button>
+                <div class="carousel-dots absolute bottom-1.5 left-1/2 -translate-x-1/2 flex gap-1 z-10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
             </div>
             <div class="p-3">
                 <h3 class="font-semibold dark:text-white text-gray-900 text-sm truncate">{{ item.title }}</h3>
@@ -124,10 +176,13 @@
     </div>
 </section>
 {% endif %}
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+{% include '_carousel.js' %}
+
 {% if loading %}
 // Polling прогресса синхронизации
 (function() {
@@ -143,22 +198,21 @@
                     if (data.total > 0) {
                         const pct = Math.round(data.current / data.total * 100);
                         bar.style.width = pct + '%';
-                        text.textContent = `Синхронизация... ${data.current} / ${data.total}`;
+                        text.textContent = `{{ _('sync_progress') }} ${data.current} / ${data.total}`;
                         count.textContent = `${pct}%`;
                     } else {
-                        text.textContent = 'Загрузка списка из Discogs...';
+                        text.textContent = '{{ _("sync_loading") }}';
                     }
                 } else if (data.status === 'done') {
                     clearInterval(poll);
                     bar.style.width = '100%';
-                    text.textContent = 'Готово! Загрузка страницы...';
-                    // Перезагружаем без ?refresh чтобы показать данные из кеша
+                    text.textContent = '{{ _("sync_done") }}';
                     setTimeout(() => {
                         window.location.href = '/wishlist/{{ username }}';
                     }, 500);
                 } else if (data.status === 'error') {
                     clearInterval(poll);
-                    text.textContent = data.message || 'Ошибка синхронизации';
+                    text.textContent = data.message || '{{ _("sync_error") }}';
                     bar.classList.remove('from-violet-500', 'to-cyan-500');
                     bar.classList.add('bg-red-500');
                     bar.style.width = '100%';
@@ -194,5 +248,69 @@ fetch('/api/wishlist/{{ username }}/colors')
     })
     .catch(() => {});
 {% endif %}
+
+// Поиск
+const searchInput = document.getElementById('searchInput');
+if (searchInput) {
+    searchInput.addEventListener('input', () => {
+        const q = searchInput.value.toLowerCase().trim();
+        document.querySelectorAll('.wl-card').forEach(card => {
+            const match = !q || card.dataset.title.includes(q) || card.dataset.artist.includes(q);
+            card.style.display = match ? '' : 'none';
+        });
+        // Скрываем пустые секции
+        document.querySelectorAll('#content-sections > section').forEach(sec => {
+            const visible = sec.querySelectorAll('.wl-card:not([style*="display: none"])');
+            sec.style.display = visible.length ? '' : 'none';
+        });
+    });
+}
+
+// Сортировка
+let currentSort = null;
+let sortAsc = true;
+
+function sortCards(field) {
+    if (currentSort === field) {
+        sortAsc = !sortAsc;
+    } else {
+        currentSort = field;
+        sortAsc = true;
+    }
+    // Обновляем стили кнопок
+    document.querySelectorAll('.sort-btn').forEach(btn => {
+        const active = btn.dataset.sort === field;
+        btn.classList.toggle('dark:bg-violet-500/20', active);
+        btn.classList.toggle('bg-violet-100', active);
+        btn.classList.toggle('dark:text-violet-300', active);
+        btn.classList.toggle('text-violet-700', active);
+        btn.classList.toggle('dark:border-violet-500/30', active);
+        btn.classList.toggle('border-violet-300', active);
+        btn.classList.toggle('dark:bg-white/5', !active);
+        btn.classList.toggle('bg-gray-100', !active);
+        btn.classList.toggle('dark:text-slate-400', !active);
+        btn.classList.toggle('text-gray-500', !active);
+        btn.classList.toggle('dark:border-white/10', !active);
+        btn.classList.toggle('border-gray-200', !active);
+        // Стрелка направления
+        btn.textContent = btn.textContent.replace(/ [↑↓]$/, '');
+        if (active) btn.textContent += sortAsc ? ' ↑' : ' ↓';
+    });
+    // Сортируем карточки внутри каждого grid
+    document.querySelectorAll('#content-sections .grid').forEach(grid => {
+        const cards = [...grid.querySelectorAll('.wl-card')];
+        cards.sort((a, b) => {
+            let va = a.dataset[field] || '';
+            let vb = b.dataset[field] || '';
+            if (field === 'year' || field === 'count') {
+                va = parseInt(va) || 0;
+                vb = parseInt(vb) || 0;
+                return sortAsc ? va - vb : vb - va;
+            }
+            return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+        });
+        cards.forEach(c => grid.appendChild(c));
+    });
+}
 </script>
 {% endblock %}

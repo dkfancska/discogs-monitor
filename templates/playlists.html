@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('nav_playlists') }}{% endblock %}
+
+{% block fullwidth %}
+<div class="dark:bg-gradient-to-b dark:from-violet-950/20 dark:to-surface bg-gradient-to-b from-violet-50 to-white py-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 mb-3 font-medium">Spotify</p>
+        <h1 class="text-4xl sm:text-5xl font-extrabold bg-gradient-to-r from-green-400 to-cyan-500 bg-clip-text text-transparent mb-6">
+            {{ _('playlists_title') }}
+        </h1>
+
+        <!-- Форма добавления -->
+        <form method="POST" action="{{ url_for('playlists') }}" class="max-w-xl mx-auto flex gap-3">
+            <input type="text" name="url" placeholder="{{ _('playlist_url_placeholder') }}"
+                   class="flex-1 px-4 py-3 rounded-xl dark:bg-white/5 bg-white border dark:border-white/10 border-gray-200 dark:text-white text-gray-900 text-sm placeholder:dark:text-slate-500 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500/50 focus:border-green-500/50 transition-all">
+            <button type="submit"
+                    class="px-6 py-3 rounded-xl bg-gradient-to-r from-green-500 to-cyan-500 text-white font-semibold text-sm hover:opacity-90 transition-opacity shrink-0">
+                {{ _('playlist_add_btn') }}
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+{% if playlists %}
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for pl in playlists %}
+    <div class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl overflow-hidden hover:dark:border-green-500/50 hover:border-green-300 transition-all duration-300"
+         data-aos="fade-up" data-aos-delay="{{ loop.index0 % 3 * 100 }}">
+        <a href="{{ url_for('playlist_detail', playlist_id=pl.id) }}" class="block">
+            <div class="aspect-video overflow-hidden relative">
+                {% if pl.image_url %}
+                <img src="{{ pl.image_url }}" alt="{{ pl.name }}" class="w-full h-full object-cover" loading="lazy">
+                {% else %}
+                <div class="w-full h-full flex items-center justify-center dark:bg-white/5 bg-gray-100">
+                    <svg class="w-16 h-16 dark:text-slate-600 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
+                    </svg>
+                </div>
+                {% endif %}
+            </div>
+            <div class="p-4">
+                <h3 class="font-bold dark:text-white text-gray-900 text-lg truncate">{{ pl.name }}</h3>
+                <p class="text-sm dark:text-slate-400 text-gray-500 mt-1">{{ pl.owner_name }}</p>
+                <div class="flex items-center justify-between mt-3">
+                    <span class="text-xs dark:text-slate-500 text-gray-400">
+                        {{ pl.total_tracks }} {{ _('playlist_tracks') }}
+                    </span>
+                    <span class="text-xs px-2.5 py-1 rounded-full dark:bg-green-500/20 bg-green-100 dark:text-green-300 text-green-700 font-medium">
+                        {{ pl.albums|length }} {{ _('playlist_albums_count') }}
+                    </span>
+                </div>
+            </div>
+        </a>
+        <div class="px-4 pb-4">
+            <form method="POST" action="{{ url_for('playlist_delete', playlist_id=pl.id) }}" onsubmit="return confirm('{{ _('playlist_delete_confirm') }}')">
+                <button type="submit" class="text-xs dark:text-red-400/60 text-red-400 hover:dark:text-red-400 hover:text-red-600 transition-colors">
+                    {{ _('playlist_delete_btn') }}
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="text-center py-16">
+    <svg class="w-16 h-16 mx-auto dark:text-slate-600 text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
+    </svg>
+    <p class="dark:text-slate-500 text-gray-400 text-lg">{{ _('playlist_empty') }}</p>
+</div>
+{% endif %}
+{% endblock %}

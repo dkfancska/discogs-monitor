@@ -5,7 +5,7 @@
 {% block fullwidth %}
 <div class="dark:bg-gradient-to-b dark:from-violet-950/20 dark:to-surface bg-gradient-to-b from-violet-50 to-white py-16">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 mb-3 font-medium">Варианты релиза</p>
+        <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 mb-3 font-medium">{{ _('release_variants') }}</p>
         <h1 class="text-3xl sm:text-4xl font-extrabold dark:text-white text-gray-900 mb-2">{{ master.title }}</h1>
         <p class="text-lg dark:text-slate-400 text-gray-500">{{ master.artist }}{% if master.year %} &middot; {{ master.year }}{% endif %}</p>
         <a href="{{ url_for('wishlist', username=username) }}"
@@ -13,7 +13,7 @@
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
             </svg>
-            Назад к списку
+            {{ _('back_to_list') }}
         </a>
     </div>
 </div>
@@ -24,18 +24,27 @@
     {% for item in items %}
     <div class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl overflow-hidden flex flex-col"
          data-aos="fade-up" data-aos-delay="{{ loop.index0 * 50 }}">
-        <div class="aspect-square overflow-hidden">
+        <div class="aspect-square overflow-hidden relative group carousel" data-discogs-id="{{ item.discogs_id }}">
             {% if item.cover_url %}
             <img src="{{ item.cover_url }}" alt="{{ item.title }}"
-                 class="w-full h-full object-cover"
+                 class="carousel-slide w-full h-full object-cover active"
                  loading="lazy">
             {% else %}
-            <div class="w-full h-full flex items-center justify-center dark:bg-white/5 bg-gray-100">
+            <div class="carousel-slide w-full h-full flex items-center justify-center dark:bg-white/5 bg-gray-100 active">
                 <svg class="w-16 h-16 dark:text-slate-600 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
                 </svg>
             </div>
             {% endif %}
+            <button class="carousel-btn carousel-prev absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                    onclick="carouselNav(this.closest('.carousel'), -1)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button class="carousel-btn carousel-next absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                    onclick="carouselNav(this.closest('.carousel'), 1)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+            <div class="carousel-dots absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5 z-10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
         </div>
         <div class="p-4 flex-1 flex flex-col">
             <h3 class="font-semibold dark:text-white text-gray-900 text-base">{{ item.title }}</h3>
@@ -44,34 +53,61 @@
             <div class="mt-auto pt-4 space-y-1.5 text-sm">
                 {% if item.format_description or item.format_type %}
                 <div class="flex justify-between gap-4">
-                    <span class="dark:text-slate-500 text-gray-400 shrink-0">Формат</span>
+                    <span class="dark:text-slate-500 text-gray-400 shrink-0">{{ _('label_format') }}</span>
                     <span class="dark:text-slate-300 text-gray-700 text-right">{{ item.format_description or item.format_type }}</span>
                 </div>
                 {% endif %}
                 {% if item.label %}
                 <div class="flex justify-between">
-                    <span class="dark:text-slate-500 text-gray-400">Лейбл</span>
+                    <span class="dark:text-slate-500 text-gray-400">{{ _('label_label') }}</span>
                     <span class="dark:text-slate-300 text-gray-700 truncate ml-4">{{ item.label }}</span>
                 </div>
                 {% endif %}
                 {% if item.country %}
                 <div class="flex justify-between">
-                    <span class="dark:text-slate-500 text-gray-400">Страна</span>
+                    <span class="dark:text-slate-500 text-gray-400">{{ _('label_country') }}</span>
                     <span class="dark:text-slate-300 text-gray-700">{{ item.country }}</span>
                 </div>
                 {% endif %}
                 {% if item.release_year %}
                 <div class="flex justify-between">
-                    <span class="dark:text-slate-500 text-gray-400">Год</span>
+                    <span class="dark:text-slate-500 text-gray-400">{{ _('label_year_release') }}</span>
                     <span class="dark:text-slate-300 text-gray-700">{{ item.release_year }}</span>
                 </div>
                 {% endif %}
-                {% if item.community_have %}
-                <div class="flex justify-between">
-                    <span class="dark:text-slate-500 text-gray-400">Have</span>
-                    <span class="dark:text-slate-300 text-gray-700">{{ item.community_have }}</span>
+                {% if item.community_have or item.community_want %}
+                <div class="flex justify-between gap-4">
+                    <span class="dark:text-slate-500 text-gray-400 shrink-0">{{ _('label_community') }}</span>
+                    <span class="dark:text-slate-300 text-gray-700 text-right">
+                        {% if item.community_have %}<span title="In collections">{{ item.community_have }} have</span>{% endif %}
+                        {% if item.community_have and item.community_want %} · {% endif %}
+                        {% if item.community_want %}<span title="In wishlists">{{ item.community_want }} want</span>{% endif %}
+                    </span>
                 </div>
                 {% endif %}
+                <div class="flex justify-between">
+                    <span class="dark:text-slate-500 text-gray-400">{{ _('label_for_sale') }}</span>
+                    {% if item.num_for_sale %}
+                    <span class="dark:text-slate-300 text-gray-700">{{ item.num_for_sale }} {{ _('for_sale_pcs') }}</span>
+                    {% else %}
+                    <span class="dark:text-slate-600 text-gray-400 italic">{{ _('for_sale_none') }}</span>
+                    {% endif %}
+                </div>
+                <div class="flex justify-between">
+                    <span class="dark:text-slate-500 text-gray-400">{{ _('label_price') }}</span>
+                    {% if item.lowest_price %}
+                    <span class="dark:text-emerald-400 text-emerald-600 font-medium">{{ _('price_from') }} ${{ "%.2f"|format(item.lowest_price) }}</span>
+                    {% else %}
+                    <span class="dark:text-slate-600 text-gray-400 italic">{{ _('price_no_sales') }}</span>
+                    {% endif %}
+                </div>
+                <a href="https://www.discogs.com/sell/release/{{ item.discogs_id }}" target="_blank" rel="noopener"
+                   class="inline-flex items-center gap-1.5 mt-3 text-xs dark:text-violet-400 text-violet-600 hover:underline">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/>
+                    </svg>
+                    {{ _('marketplace') }}
+                </a>
             </div>
         </div>
     </div>
@@ -80,7 +116,13 @@
 
 {% if not items %}
 <div class="text-center py-16">
-    <p class="dark:text-slate-500 text-gray-400 text-lg">Нет вариантов для этого мастер-релиза</p>
+    <p class="dark:text-slate-500 text-gray-400 text-lg">{{ _('no_variants') }}</p>
 </div>
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+{% include '_carousel.js' %}
+</script>
 {% endblock %}

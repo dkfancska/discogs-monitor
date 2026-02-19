@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="dark" class="dark">
+<html lang="{{ current_lang }}" data-theme="dark" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Discogs Year in Review{% endblock %}</title>
+    <title>{% block title %}{{ _('site_title') }}{% endblock %}</title>
 
     <!-- Tailwind CSS Play CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -51,13 +51,21 @@
     <nav class="dark:bg-surface/80 bg-white/80 backdrop-blur-xl border-b dark:border-white/10 border-gray-200 sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
             <a href="/" class="text-xl font-bold bg-gradient-to-r from-violet-500 to-cyan-500 bg-clip-text text-transparent hover:opacity-80 transition-opacity">
-                Discogs Year in Review
+                {{ _('site_title') }}
             </a>
             <div class="flex items-center gap-4">
                 <a href="{% if username is defined and username %}/wishlist/{{ username }}{% else %}#{% endif %}"
                    {% if not (username is defined and username) %}onclick="promptWishlist(); return false;"{% endif %}
                    class="text-sm font-medium dark:text-slate-400 text-gray-500 dark:hover:text-white hover:text-gray-900 transition-colors">
-                    Wishlist
+                    {{ _('nav_wishlist') }}
+                </a>
+                <a href="{{ url_for('playlists') }}"
+                   class="text-sm font-medium dark:text-slate-400 text-gray-500 dark:hover:text-white hover:text-gray-900 transition-colors">
+                    {{ _('nav_playlists') }}
+                </a>
+                <a href="/set-lang/{{ 'en' if current_lang == 'ru' else 'ru' }}"
+                   class="text-sm font-medium dark:text-slate-400 text-gray-500 dark:hover:text-white hover:text-gray-900 transition-colors">
+                    {{ _('lang_switch') }}
                 </a>
             <button onclick="toggleTheme()" id="themeBtn"
                     class="p-2 rounded-lg dark:bg-white/5 bg-gray-100 dark:hover:bg-white/10 hover:bg-gray-200 border dark:border-white/10 border-gray-200 transition-all duration-200"
@@ -106,7 +114,7 @@
     <footer class="dark:bg-surface/80 bg-white/80 backdrop-blur-xl border-t dark:border-white/10 border-gray-200 mt-auto">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center">
             <p class="text-sm dark:text-slate-500 text-gray-400">
-                Discogs Year in Review &mdash; анализ вашей коллекции
+                {{ _('footer_text') }}
             </p>
         </div>
     </footer>
@@ -143,7 +151,7 @@
         }
     })();
     function promptWishlist() {
-        const username = prompt('Введи Discogs username:');
+        const username = prompt('{{ _("prompt_username") }}');
         if (username) window.location.href = '/wishlist/' + encodeURIComponent(username);
     }
     </script>

@@ -1,18 +1,18 @@
 {% extends "base.html" %}
 
-{% block title %}{{ username }} — {{ 'Вся коллекция' if year == 0 else year }}{% endblock %}
+{% block title %}{{ username }} — {{ _('all_collection') if year == 0 else year }}{% endblock %}
 
 {% block fullwidth %}
 <!-- Hero -->
 <div class="hero-gradient min-h-[70vh] flex flex-col items-center justify-center text-center px-4" data-aos="fade-down">
     <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-6">
-        {{ username }}'s year in music
+        {{ username }}'s {{ _('users_year_in_music') }}
     </p>
     <h1 class="text-[8rem] sm:text-[10rem] font-extrabold dark:text-white text-gray-900 leading-none">
         {{ 'ALL' if year == 0 else year }}
     </h1>
     <p class="text-lg dark:text-slate-400 text-gray-500 mt-4">
-        {{ stats.total_count }} {{ 'альбомов в коллекции' if year == 0 else 'альбомов добавлено' }}
+        {{ stats.total_count }} {{ _('albums_in_collection') if year == 0 else _('albums_added') }}
     </p>
 </div>
 {% endblock %}
@@ -28,7 +28,7 @@
        {% else %}
            dark:text-slate-400 text-gray-500 dark:hover:text-white hover:text-gray-900
        {% endif %}">
-        Всё время
+        {{ _('all_time') }}
     </a>
     {% for y in available_years %}
     <a href="{{ url_for('stats', username=username, year=y) }}"
@@ -50,91 +50,74 @@
         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
         </svg>
-        Обновить
+        {{ _('btn_refresh') }}
     </a>
     <a href="{{ url_for('compare', username=username) }}"
        class="px-4 py-1.5 rounded-full text-sm font-medium dark:text-cyan-400 text-cyan-600 dark:hover:text-cyan-300 hover:text-cyan-700 transition-all duration-200">
-        Сравнить годы
+        {{ _('btn_compare_years') }}
     </a>
     <a href="{{ url_for('index') }}"
        class="px-4 py-1.5 rounded-full text-sm font-medium dark:text-slate-400 text-gray-500 dark:hover:text-white hover:text-gray-900 transition-all duration-200">
-        Назад
+        {{ _('btn_back') }}
     </a>
 </div>
 
 <!-- THE NUMBERS -->
 <section class="stats-section" data-aos="fade-up">
-    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">The Numbers</p>
+    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">{{ _('section_the_numbers') }}</p>
     <div class="h-px dark:bg-white/10 bg-gray-200 mb-10"></div>
 
     <!-- Big numbers row -->
     <div class="flex items-center justify-center gap-6 sm:gap-10 mb-12">
         <div class="text-center">
             <div class="text-5xl sm:text-7xl font-bold dark:text-white text-gray-900">{{ stats.total_count }}</div>
-            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">Релизов</div>
+            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">{{ _('stat_releases') }}</div>
         </div>
         <div class="number-divider hidden sm:block" style="min-height: 5rem;"></div>
         <div class="text-center">
             <div class="text-5xl sm:text-7xl font-bold dark:text-white text-gray-900">{{ stats.streak.days }}</div>
-            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">Дней подряд</div>
+            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">{{ _('stat_days_streak') }}</div>
         </div>
         <div class="number-divider hidden sm:block" style="min-height: 5rem;"></div>
         <div class="text-center">
             <div class="text-5xl sm:text-7xl font-bold dark:text-white text-gray-900">{{ stats.vintage.average_age }}</div>
-            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">Лет — средний возраст</div>
+            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">{{ _('stat_avg_age_years') }}</div>
         </div>
     </div>
 
     <!-- Text stats row -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-8 sm:gap-6">
         <div class="text-center sm:text-left">
-            <p class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mb-1">Пиковый месяц</p>
+            <p class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mb-1">{{ _('stat_peak_month') }}</p>
             <p class="text-xl font-bold dark:text-white text-gray-900">{{ stats.basic.most_active_month }}</p>
-            <p class="text-sm dark:text-slate-500 text-gray-400">{{ stats.basic.most_active_month_count }} релизов</p>
+            <p class="text-sm dark:text-slate-500 text-gray-400">{{ stats.basic.most_active_month_count }} {{ _('stat_releases_count') }}</p>
         </div>
         <div class="text-center">
-            <p class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mb-1">Топ жанр</p>
+            <p class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mb-1">{{ _('stat_top_genre') }}</p>
             <p class="text-xl font-bold dark:text-white text-gray-900">{{ stats.genres.labels[0] if stats.genres.labels else '—' }}</p>
-            <p class="text-sm dark:text-slate-500 text-gray-400">{{ stats.genres.data[0] if stats.genres.data else 0 }} релизов</p>
+            <p class="text-sm dark:text-slate-500 text-gray-400">{{ stats.genres.data[0] if stats.genres.data else 0 }} {{ _('stat_releases_count') }}</p>
         </div>
         <div class="text-center sm:text-right">
-            <p class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mb-1">Топ формат</p>
+            <p class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mb-1">{{ _('stat_top_format') }}</p>
             <p class="text-xl font-bold dark:text-white text-gray-900">{{ stats.formats.labels[0] if stats.formats.labels else '—' }}</p>
-            <p class="text-sm dark:text-slate-500 text-gray-400">{{ stats.formats.data[0] if stats.formats.data else 0 }} релизов</p>
+            <p class="text-sm dark:text-slate-500 text-gray-400">{{ stats.formats.data[0] if stats.formats.data else 0 }} {{ _('stat_releases_count') }}</p>
         </div>
     </div>
 </section>
 
-{% if user_goal %}
-<!-- Goal progress -->
-<section class="stats-section" data-aos="fade-up">
-    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">Цель на год</p>
-    <div class="h-px dark:bg-white/10 bg-gray-200 mb-8"></div>
-    {% set progress = (stats.total_count / user_goal.target_count * 100) | round(1) %}
-    {% set progress_capped = [progress, 100] | min %}
-    <div class="flex items-end gap-4 mb-4">
-        <div class="text-5xl sm:text-6xl font-bold dark:text-white text-gray-900">{{ progress }}%</div>
-        <div class="text-sm dark:text-slate-500 text-gray-400 pb-2">{{ stats.total_count }} / {{ user_goal.target_count }}</div>
-    </div>
-    <div class="dark:bg-white/5 bg-gray-100 rounded-full h-3 overflow-hidden">
-        <div class="h-full rounded-full {{ 'bg-green-500' if progress >= 100 else 'dark:bg-white bg-gray-900' }} transition-all duration-500"
-             style="width: {{ progress_capped }}%"></div>
-    </div>
-</section>
-{% endif %}
 
 <!-- First and Last release -->
 <section class="stats-section" data-aos="fade-up">
-    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">Первый и последний</p>
+    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">{{ _('section_first_and_last') }}</p>
     <div class="h-px dark:bg-white/10 bg-gray-200 mb-10"></div>
 
     <div class="grid md:grid-cols-2 gap-12">
         <!-- First -->
         <div>
-            <p class="text-xs uppercase tracking-[0.2em] dark:text-violet-400 text-violet-600 font-semibold mb-4">Год начался с</p>
+            <p class="text-xs uppercase tracking-[0.2em] dark:text-violet-400 text-violet-600 font-semibold mb-4">{{ _('year_started_with') }}</p>
             <div class="flex items-center gap-5 group">
                 {% if stats.basic.first_release.cover_url %}
-                <img src="{{ stats.basic.first_release.cover_url }}" alt="Обложка" loading="lazy"
+                <img src="{{ stats.basic.first_release.cover_url }}" alt="{{ _('cover_alt') }}" loading="lazy"
                      class="w-32 h-32 sm:w-40 sm:h-40 rounded-xl object-cover flex-shrink-0 group-hover:scale-105 transition-transform duration-300">
                 {% endif %}
                 <div>
@@ -147,10 +130,10 @@
 
         <!-- Last -->
         <div>
-            <p class="text-xs uppercase tracking-[0.2em] dark:text-cyan-400 text-cyan-600 font-semibold mb-4">Год закончился с</p>
+            <p class="text-xs uppercase tracking-[0.2em] dark:text-cyan-400 text-cyan-600 font-semibold mb-4">{{ _('year_ended_with') }}</p>
             <div class="flex items-center gap-5 group">
                 {% if stats.basic.last_release.cover_url %}
-                <img src="{{ stats.basic.last_release.cover_url }}" alt="Обложка" loading="lazy"
+                <img src="{{ stats.basic.last_release.cover_url }}" alt="{{ _('cover_alt') }}" loading="lazy"
                      class="w-32 h-32 sm:w-40 sm:h-40 rounded-xl object-cover flex-shrink-0 group-hover:scale-105 transition-transform duration-300">
                 {% endif %}
                 <div>
@@ -165,8 +148,8 @@
 
 <!-- Month by Month — Cover Columns -->
 <section class="stats-section" data-aos="fade-up">
-    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">Month by Month</p>
-    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">My Journey Through the Year</h3>
+    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">{{ _('section_month_by_month') }}</p>
+    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">{{ _('month_by_month_title') }}</h3>
 
     {% set monthly_data = stats.monthly_releases %}
     {% set max_count = stats.monthly.data | max if stats.monthly.data else 1 %}
@@ -197,26 +180,26 @@
 
     <p class="text-sm dark:text-slate-500 text-gray-400 mt-6 text-center">
         <span class="dark:text-white text-gray-900 font-semibold">{{ stats.basic.most_active_month }}</span>
-        was my biggest month with
-        <span class="dark:text-white text-gray-900 font-semibold">{{ stats.basic.most_active_month_count }}</span> albums.
+        {{ _('biggest_month_text_before') }}
+        <span class="dark:text-white text-gray-900 font-semibold">{{ stats.basic.most_active_month_count }}</span> {{ _('biggest_month_text_after') }}
     </p>
 </section>
 
 <!-- Monthly Chart (classic) -->
 <section class="stats-section" data-aos="fade-up">
-    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">Timeline</p>
-    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">Добавления по месяцам</h3>
+    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">{{ _('section_timeline') }}</p>
+    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">{{ _('timeline_title') }}</h3>
     <canvas id="monthlyChart" height="100"></canvas>
 </section>
 
 <!-- Genres and Formats -->
 <section class="stats-section" data-aos="fade-up">
-    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">Вкусы</p>
-    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">Жанры и форматы</h3>
+    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">{{ _('section_tastes') }}</p>
+    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">{{ _('tastes_title') }}</h3>
     <div class="grid md:grid-cols-2 gap-12">
         <!-- Жанры -->
         <div>
-            <p class="text-sm dark:text-slate-400 text-gray-500 mb-5 font-medium">Топ жанров</p>
+            <p class="text-sm dark:text-slate-400 text-gray-500 mb-5 font-medium">{{ _('top_genres') }}</p>
             <div class="space-y-3">
                 {% set genre_max = stats.genres.data[0] if stats.genres.data else 1 %}
                 {% set genre_colors = ['#8b5cf6', '#06b6d4', '#f472b6', '#34d399', '#fbbf24', '#f87171', '#a78bfa', '#22d3ee', '#fb923c', '#818cf8'] %}
@@ -238,7 +221,7 @@
         </div>
         <!-- Форматы -->
         <div>
-            <p class="text-sm dark:text-slate-400 text-gray-500 mb-5 font-medium">Форматы</p>
+            <p class="text-sm dark:text-slate-400 text-gray-500 mb-5 font-medium">{{ _('formats') }}</p>
             <div class="flex flex-wrap gap-3">
                 {% set fmt_total = stats.formats.data | sum %}
                 {% set fmt_colors = ['#8b5cf6', '#06b6d4', '#f472b6', '#34d399', '#fbbf24', '#f87171', '#a78bfa', '#22d3ee', '#fb923c', '#818cf8'] %}
@@ -252,7 +235,7 @@
                     <p class="text-xs dark:text-slate-500 text-gray-400 mt-0.5 relative">
                         <span class="font-semibold" style="color: {{ fmt_colors[i % 10] }};">{{ fmt_pct }}%</span>
                         <span class="mx-1 dark:text-slate-700 text-gray-300">&middot;</span>
-                        {{ stats.formats.data[i] }} шт.
+                        {{ stats.formats.data[i] }} {{ _('pcs') }}
                     </p>
                 </div>
                 {% endfor %}
@@ -264,8 +247,8 @@
 <!-- Top Artists Visual Grid -->
 {% if stats.top_artists_visual %}
 <section class="stats-section" data-aos="fade-up">
-    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">Most Collected</p>
-    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">My Top Artists</h3>
+    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">{{ _('section_most_collected') }}</p>
+    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">{{ _('most_collected_title') }}</h3>
     <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
         {% for artist in stats.top_artists_visual %}
         <div class="relative aspect-square rounded-xl overflow-hidden group cursor-default">
@@ -278,7 +261,7 @@
             <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
             <div class="absolute bottom-0 left-0 right-0 p-4">
                 <p class="text-white font-bold text-lg leading-tight">{{ artist.name }}</p>
-                <p class="text-white/60 text-sm mt-0.5">{{ artist.count }} альбомов</p>
+                <p class="text-white/60 text-sm mt-0.5">{{ artist.count }} {{ _('albums_count') }}</p>
             </div>
         </div>
         {% endfor %}
@@ -288,15 +271,15 @@
 
 <!-- Top artists chart + labels -->
 <section class="stats-section" data-aos="fade-up">
-    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">Фавориты</p>
-    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">Артисты и лейблы</h3>
+    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">{{ _('section_favorites') }}</p>
+    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">{{ _('favorites_title') }}</h3>
     <div class="grid md:grid-cols-2 gap-12">
         <div>
-            <p class="text-sm dark:text-slate-400 text-gray-500 mb-4 font-medium">Топ-10 артистов</p>
+            <p class="text-sm dark:text-slate-400 text-gray-500 mb-4 font-medium">{{ _('top10_artists') }}</p>
             <canvas id="artistChart" height="280"></canvas>
         </div>
         <div>
-            <p class="text-sm dark:text-slate-400 text-gray-500 mb-4 font-medium">Топ-10 лейблов</p>
+            <p class="text-sm dark:text-slate-400 text-gray-500 mb-4 font-medium">{{ _('top10_labels') }}</p>
             <canvas id="labelChart" height="280"></canvas>
         </div>
     </div>
@@ -304,8 +287,8 @@
 
 <!-- Decades -->
 <section class="stats-section" data-aos="fade-up">
-    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">Десятилетия</p>
-    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">По десятилетиям выпуска</h3>
+    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">{{ _('section_decades') }}</p>
+    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">{{ _('decades_title') }}</h3>
     <canvas id="decadeChart" height="100"></canvas>
 </section>
 
@@ -313,14 +296,14 @@
 <section class="stats-section" data-aos="fade-up">
     <div class="grid md:grid-cols-2 gap-12">
         <div>
-            <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">Привычки</p>
-            <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-2">Активность по дням</h3>
-            <p class="text-sm dark:text-slate-500 text-gray-400 mb-6">Самый активный день: {{ stats.weekdays.most_active }}</p>
+            <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">{{ _('section_habits') }}</p>
+            <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-2">{{ _('habits_title') }}</h3>
+            <p class="text-sm dark:text-slate-500 text-gray-400 mb-6">{{ _('most_active_day') }}: {{ stats.weekdays.most_active }}</p>
             <canvas id="weekdayChart" height="200"></canvas>
         </div>
         <div>
-            <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">География</p>
-            <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">Страны происхождения</h3>
+            <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">{{ _('section_geography') }}</p>
+            <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">{{ _('geography_title') }}</h3>
             <canvas id="countryChart" height="200"></canvas>
         </div>
     </div>
@@ -329,17 +312,17 @@
 {% if stats.rarest %}
 <!-- Rarest find -->
 <section class="stats-section" data-aos="fade-up">
-    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">Редкость</p>
-    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">Самая редкая находка</h3>
+    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">{{ _('section_rarity') }}</p>
+    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">{{ _('rarity_title') }}</h3>
     <div class="flex items-center gap-6 group">
         {% if stats.rarest.cover_url %}
-        <img src="{{ stats.rarest.cover_url }}" alt="Обложка" loading="lazy"
+        <img src="{{ stats.rarest.cover_url }}" alt="{{ _('cover_alt') }}" loading="lazy"
              class="w-32 h-32 sm:w-40 sm:h-40 rounded-xl object-cover flex-shrink-0 group-hover:scale-105 transition-transform duration-300">
         {% endif %}
         <div>
             <p class="text-xl sm:text-2xl font-bold dark:text-white text-gray-900">{{ stats.rarest.title }}</p>
             <p class="dark:text-slate-400 text-gray-500 mt-1">{{ stats.rarest.artist }}</p>
-            <p class="text-sm dark:text-violet-400 text-violet-600 mt-2 font-medium">{{ stats.rarest.copies }} копий в Discogs</p>
+            <p class="text-sm dark:text-violet-400 text-violet-600 mt-2 font-medium">{{ stats.rarest.copies }} {{ _('copies_in_discogs') }}</p>
         </div>
     </div>
 </section>
@@ -347,27 +330,27 @@
 
 <!-- Vintage -->
 <section class="stats-section" data-aos="fade-up">
-    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">Винтаж</p>
-    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-10">Винтажность коллекции</h3>
+    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">{{ _('section_vintage') }}</p>
+    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-10">{{ _('vintage_title') }}</h3>
     <div class="flex items-center justify-center gap-6 sm:gap-10">
         <div class="text-center">
             <div class="text-4xl sm:text-5xl font-bold dark:text-white text-gray-900">{{ stats.vintage.average_year }}</div>
-            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">Средний год</div>
+            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">{{ _('stat_avg_year') }}</div>
         </div>
         <div class="number-divider hidden sm:block" style="min-height: 4rem;"></div>
         <div class="text-center">
             <div class="text-4xl sm:text-5xl font-bold dark:text-white text-gray-900">{{ stats.vintage.median_year }}</div>
-            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">Медианный</div>
+            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">{{ _('stat_median_year') }}</div>
         </div>
         <div class="number-divider hidden sm:block" style="min-height: 4rem;"></div>
         <div class="text-center">
             <div class="text-4xl sm:text-5xl font-bold dark:text-white text-gray-900">{{ stats.vintage.oldest }}</div>
-            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">Самый старый</div>
+            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">{{ _('stat_oldest') }}</div>
         </div>
         <div class="number-divider hidden sm:block" style="min-height: 4rem;"></div>
         <div class="text-center">
             <div class="text-4xl sm:text-5xl font-bold dark:text-white text-gray-900">{{ stats.vintage.newest }}</div>
-            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">Самый новый</div>
+            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">{{ _('stat_newest') }}</div>
         </div>
     </div>
 </section>
@@ -375,34 +358,34 @@
 <!-- Prices -->
 {% if stats.prices %}
 <section class="stats-section" data-aos="fade-up">
-    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">Стоимость</p>
-    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-10">Рыночная стоимость</h3>
+    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">{{ _('section_prices') }}</p>
+    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-10">{{ _('prices_title') }}</h3>
 
     <!-- Price numbers -->
     <div class="flex items-center justify-center gap-6 sm:gap-10 mb-12">
         <div class="text-center">
             <div class="text-4xl sm:text-6xl font-bold dark:text-white text-gray-900">${{ stats.prices.total }}</div>
-            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">Потрачено</div>
+            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">{{ _('stat_spent') }}</div>
         </div>
         <div class="number-divider hidden sm:block" style="min-height: 4rem;"></div>
         <div class="text-center">
             <div class="text-4xl sm:text-6xl font-bold dark:text-white text-gray-900">${{ stats.prices.average }}</div>
-            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">Средняя</div>
+            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">{{ _('stat_average') }}</div>
         </div>
         <div class="number-divider hidden sm:block" style="min-height: 4rem;"></div>
         <div class="text-center">
             <div class="text-4xl sm:text-6xl font-bold dark:text-white text-gray-900">${{ stats.prices.median }}</div>
-            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">Медиана</div>
+            <div class="text-xs uppercase tracking-wider dark:text-slate-500 text-gray-400 mt-2">{{ _('stat_median') }}</div>
         </div>
     </div>
 
     <!-- Most expensive / cheapest -->
     <div class="grid md:grid-cols-2 gap-12">
         <div>
-            <p class="text-xs uppercase tracking-[0.2em] dark:text-red-400 text-red-600 font-semibold mb-4">Самый дорогой</p>
+            <p class="text-xs uppercase tracking-[0.2em] dark:text-red-400 text-red-600 font-semibold mb-4">{{ _('most_expensive') }}</p>
             <div class="flex items-center gap-5 group">
                 {% if stats.prices.most_expensive.cover_url %}
-                <img src="{{ stats.prices.most_expensive.cover_url }}" alt="Обложка" loading="lazy"
+                <img src="{{ stats.prices.most_expensive.cover_url }}" alt="{{ _('cover_alt') }}" loading="lazy"
                      class="w-32 h-32 sm:w-40 sm:h-40 rounded-xl object-cover flex-shrink-0 group-hover:scale-105 transition-transform duration-300">
                 {% endif %}
                 <div>
@@ -413,10 +396,10 @@
             </div>
         </div>
         <div>
-            <p class="text-xs uppercase tracking-[0.2em] dark:text-green-400 text-green-600 font-semibold mb-4">Самый дешёвый</p>
+            <p class="text-xs uppercase tracking-[0.2em] dark:text-green-400 text-green-600 font-semibold mb-4">{{ _('cheapest') }}</p>
             <div class="flex items-center gap-5 group">
                 {% if stats.prices.cheapest.cover_url %}
-                <img src="{{ stats.prices.cheapest.cover_url }}" alt="Обложка" loading="lazy"
+                <img src="{{ stats.prices.cheapest.cover_url }}" alt="{{ _('cover_alt') }}" loading="lazy"
                      class="w-32 h-32 sm:w-40 sm:h-40 rounded-xl object-cover flex-shrink-0 group-hover:scale-105 transition-transform duration-300">
                 {% endif %}
                 <div>
@@ -433,8 +416,8 @@
 <!-- Color palette -->
 {% if dominant_colors %}
 <section class="stats-section" data-aos="fade-up">
-    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">Палитра</p>
-    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">Цвета вашей коллекции</h3>
+    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">{{ _('section_palette') }}</p>
+    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">{{ _('palette_title') }}</h3>
     <div class="flex gap-5 flex-wrap">
         {% for color in dominant_colors %}
         <div class="text-center group" title="{{ color.hex }}">
@@ -457,7 +440,7 @@
 {% endfor %}
 {% if months_with_data | length > 0 %}
 <section class="stats-section" data-aos="fade-up" id="albums-by-month">
-    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">Albums by Month</p>
+    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">{{ _('section_albums_by_month') }}</p>
 
     <!-- Навигация и заголовок -->
     <div class="flex items-center justify-center gap-6 mb-8">
@@ -482,11 +465,11 @@
 <!-- Cover gallery -->
 {% if cover_urls %}
 <section class="py-16" data-aos="fade-up">
-    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">Коллекция</p>
-    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">Обложки года</h3>
+    <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-2">{{ _('section_collection') }}</p>
+    <h3 class="text-2xl font-bold dark:text-white text-gray-900 mb-8">{{ _('collection_covers_title') }}</h3>
     <div class="cover-grid">
         {% for url in cover_urls[:60] %}
-        <img src="{{ url }}" alt="Обложка" loading="lazy">
+        <img src="{{ url }}" alt="{{ _('cover_alt') }}" loading="lazy">
         {% endfor %}
     </div>
 </section>
@@ -594,7 +577,7 @@ const doughnutDefaults = {
         data: {
             labels: {{ stats.monthly.labels | tojson }},
             datasets: [{
-                label: 'Добавлено',
+                label: '{{ _("chart_added") }}',
                 data: {{ stats.monthly.data | tojson }},
                 backgroundColor: makeGradient(ctx, COLORS[0]),
                 borderColor: COLORS[0],
@@ -617,7 +600,7 @@ const doughnutDefaults = {
         data: {
             labels: {{ stats.top_artists.labels | tojson }},
             datasets: [{
-                label: 'Релизов',
+                label: '{{ _("chart_releases") }}',
                 data: {{ stats.top_artists.data | tojson }},
                 backgroundColor: makeGradient(ctx, COLORS[0], false),
                 borderColor: COLORS[0],
@@ -639,7 +622,7 @@ const doughnutDefaults = {
         data: {
             labels: {{ stats.top_labels.labels | tojson }},
             datasets: [{
-                label: 'Релизов',
+                label: '{{ _("chart_releases") }}',
                 data: {{ stats.top_labels.data | tojson }},
                 backgroundColor: makeGradient(ctx, COLORS[2], false),
                 borderColor: COLORS[2],
@@ -663,7 +646,7 @@ const doughnutDefaults = {
         data: {
             labels: {{ stats.decades.labels | tojson }},
             datasets: [{
-                label: 'Релизов',
+                label: '{{ _("chart_releases") }}',
                 data: data,
                 backgroundColor: data.map(v => {
                     const intensity = Math.round(40 + (v / maxVal) * 180);
@@ -689,7 +672,7 @@ const doughnutDefaults = {
         data: {
             labels: {{ stats.weekdays.labels | tojson }},
             datasets: [{
-                label: 'Добавлено',
+                label: '{{ _("chart_added") }}',
                 data: data,
                 backgroundColor: data.map(v => {
                     const intensity = Math.round(40 + (v / maxVal) * 180);
@@ -713,7 +696,7 @@ const doughnutDefaults = {
         data: {
             labels: {{ stats.countries.labels | tojson }},
             datasets: [{
-                label: 'Релизов',
+                label: '{{ _("chart_releases") }}',
                 data: {{ stats.countries.data | tojson }},
                 backgroundColor: makeGradient(ctx, COLORS[1], false),
                 borderColor: COLORS[1],
@@ -748,7 +731,7 @@ const doughnutDefaults = {
         const releases = monthlyData[month];
         counter.textContent = `${currentIdx + 1} / ${months.length}`;
         monthName.textContent = month;
-        countEl.textContent = `${releases.length} альбомов`;
+        countEl.textContent = `${releases.length} {{ _('albums_count_label') }}`;
 
         grid.innerHTML = '';
         releases.forEach(rel => {
