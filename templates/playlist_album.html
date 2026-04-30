@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 
-{% block title %}{{ album.artist }} — {{ album.name }}{% endblock %}
+{% block title %}{{ master.artist }} — {{ master.title }}{% endblock %}
 
 {% block fullwidth %}
 <div class="dark:bg-gradient-to-b dark:from-violet-950/20 dark:to-surface bg-gradient-to-b from-violet-50 to-white py-16">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
         <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 mb-3 font-medium">{{ _('playlist_vinyl_editions') }}</p>
-        <h1 class="text-3xl sm:text-4xl font-extrabold dark:text-white text-gray-900 mb-2">{{ album.name }}</h1>
-        <p class="text-lg dark:text-slate-400 text-gray-500">{{ album.artist }}{% if album.release_year %} &middot; {{ album.release_year }}{% endif %}</p>
+        <h1 class="text-3xl sm:text-4xl font-extrabold dark:text-white text-gray-900 mb-2">{{ master.title }}</h1>
+        <p class="text-lg dark:text-slate-400 text-gray-500">{{ master.artist }}{% if master.year %} &middot; {{ master.year }}{% endif %}{% if total_releases %} &middot; {{ total_releases }} {{ _('playlist_vinyl_count') }}{% endif %}</p>
 
         {% if track_names %}
         <div class="mt-4 flex flex-wrap justify-center gap-1.5">
@@ -19,26 +19,36 @@
         </div>
         {% endif %}
 
-        <a href="{{ url_for('playlist_detail', playlist_id=playlist.id) }}"
-           class="inline-flex items-center gap-2 mt-6 text-sm dark:text-violet-400 text-violet-600 hover:underline">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-            </svg>
-            {{ _('back_to_list') }}
-        </a>
+        <div class="flex items-center gap-4 mt-6">
+            <a href="{{ url_for('playlist_detail', playlist_id=playlist.id) }}"
+               class="inline-flex items-center gap-2 text-sm dark:text-violet-400 text-violet-600 hover:underline">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                </svg>
+                {{ _('back_to_list') }}
+            </a>
+            <button id="refreshBtn" onclick="refreshVinyl()"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-violet-500 to-cyan-500 text-white text-sm font-medium hover:opacity-90 transition-opacity">
+                <svg id="refreshIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                <span id="refreshText">{{ _('playlist_refresh_vinyl') }}</span>
+            </button>
+        </div>
     </div>
 </div>
 {% endblock %}
 
 {% block content %}
-{% if vinyl_results %}
+{% if releases %}
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-    {% for v in vinyl_results %}
+    {% for r in releases %}
+    {% set images = r.images | map(attribute='image_url') | list %}
     <div class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl overflow-hidden flex flex-col"
          data-aos="fade-up" data-aos-delay="{{ loop.index0 * 50 }}">
-        <div class="aspect-square overflow-hidden relative group carousel" data-images='{{ v.images_json or "[]" }}'>
-            {% if v.cover_url %}
-            <img src="{{ v.cover_url }}" alt="{{ v.title }}"
+        <div class="aspect-square overflow-hidden relative group carousel" data-images='{{ images | tojson }}'>
+            {% if r.cover_url %}
+            <img src="{{ r.cover_url }}" alt="{{ r.title }}"
                  class="carousel-slide w-full h-full object-cover active"
                  loading="lazy">
             {% else %}
@@ -59,61 +69,69 @@
             <div class="carousel-dots absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5 z-10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
         </div>
         <div class="p-4 flex-1 flex flex-col">
-            <h3 class="font-semibold dark:text-white text-gray-900 text-base">{{ v.title }}</h3>
+            <h3 class="font-semibold dark:text-white text-gray-900 text-base">{{ r.title }}</h3>
 
             <div class="mt-auto pt-4 space-y-1.5 text-sm">
-                {% if v.format_description %}
+                {% if r.format_description %}
                 <div class="flex justify-between gap-4">
                     <span class="dark:text-slate-500 text-gray-400 shrink-0">{{ _('label_format') }}</span>
-                    <span class="dark:text-slate-300 text-gray-700 text-right">{{ v.format_description }}</span>
+                    <span class="dark:text-slate-300 text-gray-700 text-right">{{ r.format_description }}</span>
                 </div>
                 {% endif %}
-                {% if v.label %}
-                <div class="flex justify-between">
-                    <span class="dark:text-slate-500 text-gray-400">{{ _('label_label') }}</span>
-                    <span class="dark:text-slate-300 text-gray-700 truncate ml-4">{{ v.label }}</span>
+                {% if r.label %}
+                <div class="flex justify-between gap-4">
+                    <span class="dark:text-slate-500 text-gray-400 shrink-0">{{ _('label_label') }}</span>
+                    <span class="text-right">
+                        {% for lbl in r.label.split(', ') %}
+                        <a href="{{ url_for('playlist_label', playlist_id=playlist.id, label_name=lbl.strip()) }}"
+                           class="dark:text-violet-400 text-violet-600 hover:underline">{{ lbl.strip() }}</a>{% if not loop.last %}, {% endif %}
+                        {% endfor %}
+                    </span>
                 </div>
                 {% endif %}
-                {% if v.country %}
+                {% if r.country %}
                 <div class="flex justify-between">
                     <span class="dark:text-slate-500 text-gray-400">{{ _('label_country') }}</span>
-                    <span class="dark:text-slate-300 text-gray-700">{{ v.country }}</span>
+                    <span class="dark:text-slate-300 text-gray-700">{{ r.country }}</span>
                 </div>
                 {% endif %}
-                {% if v.year %}
+                {% if r.release_year %}
                 <div class="flex justify-between">
                     <span class="dark:text-slate-500 text-gray-400">{{ _('label_year_release') }}</span>
-                    <span class="dark:text-slate-300 text-gray-700">{{ v.year }}</span>
+                    <span class="dark:text-slate-300 text-gray-700">{{ r.release_year }}</span>
                 </div>
                 {% endif %}
                 <div class="flex justify-between">
                     <span class="dark:text-slate-500 text-gray-400">{{ _('label_for_sale') }}</span>
-                    {% if v.num_for_sale %}
-                    <span class="dark:text-slate-300 text-gray-700">{{ v.num_for_sale }} {{ _('for_sale_pcs') }}</span>
+                    {% if r.num_for_sale %}
+                    <span class="dark:text-slate-300 text-gray-700">{{ r.num_for_sale }} {{ _('for_sale_pcs') }}</span>
                     {% else %}
                     <span class="dark:text-slate-600 text-gray-400 italic">{{ _('for_sale_none') }}</span>
                     {% endif %}
                 </div>
                 <div class="flex justify-between">
                     <span class="dark:text-slate-500 text-gray-400">{{ _('label_price') }}</span>
-                    {% if v.lowest_price %}
-                    <span class="dark:text-emerald-400 text-emerald-600 font-medium">{{ _('price_from') }} ${{ "%.2f"|format(v.lowest_price) }}</span>
+                    {% if r.lowest_price %}
+                    <span class="dark:text-emerald-400 text-emerald-600 font-medium">{{ _('price_from') }} ${{ "%.2f"|format(r.lowest_price) }}</span>
                     {% else %}
                     <span class="dark:text-slate-600 text-gray-400 italic">{{ _('price_no_sales') }}</span>
                     {% endif %}
                 </div>
-                <a href="{{ v.discogs_url }}" target="_blank" rel="noopener"
+                {% if r.discogs_url %}
+                <a href="{{ r.discogs_url }}" target="_blank" rel="noopener"
                    class="inline-flex items-center gap-1.5 mt-3 text-xs dark:text-violet-400 text-violet-600 hover:underline">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/>
                     </svg>
                     {{ _('marketplace') }}
                 </a>
+                {% endif %}
             </div>
         </div>
     </div>
     {% endfor %}
 </div>
+{% include '_pagination.html' %}
 {% else %}
 <div class="text-center py-16">
     <p class="dark:text-slate-500 text-gray-400 text-lg">{{ _('playlist_vinyl_not_searched') }}</p>
@@ -123,7 +141,46 @@
 
 {% block scripts %}
 <script>
-// Карусель на основе images_json (без lazy-load через API)
+const playlistId = {{ playlist.id }};
+const masterId = {{ master.id }};
+
+function refreshVinyl() {
+    const btn = document.getElementById('refreshBtn');
+    const icon = document.getElementById('refreshIcon');
+    const text = document.getElementById('refreshText');
+
+    btn.disabled = true;
+    btn.classList.add('opacity-50', 'cursor-not-allowed');
+    icon.classList.add('animate-spin');
+    text.textContent = '{{ _("playlist_refreshing") }}';
+
+    fetch(`/api/playlists/${playlistId}/albums/${masterId}/refresh-vinyl`, { method: 'POST' })
+        .then(r => r.json())
+        .then(data => {
+            if (data.status === 'success') {
+                window.location.reload();
+            } else {
+                text.textContent = '{{ _("sync_error") }}';
+                icon.classList.remove('animate-spin');
+                setTimeout(() => {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    text.textContent = '{{ _("playlist_refresh_vinyl") }}';
+                }, 3000);
+            }
+        })
+        .catch(() => {
+            text.textContent = '{{ _("sync_error") }}';
+            icon.classList.remove('animate-spin');
+            setTimeout(() => {
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                text.textContent = '{{ _("playlist_refresh_vinyl") }}';
+            }, 3000);
+        });
+}
+
+// Карусель на основе images (без lazy-load через API)
 function carouselNav(container, dir) {
     const slides = container.querySelectorAll('.carousel-slide');
     if (slides.length <= 1) return;
@@ -139,7 +196,7 @@ function carouselNav(container, dir) {
     dots.forEach((d, i) => d.classList.toggle('bg-white', i === next));
 }
 
-// Инициализация каруселей из images_json
+// Инициализация каруселей из images
 document.querySelectorAll('.carousel').forEach(container => {
     let images;
     try { images = JSON.parse(container.dataset.images || '[]'); } catch { images = []; }

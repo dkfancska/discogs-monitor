@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('label_releases_title') }} — {{ label_name }}{% endblock %}
+
+{% block fullwidth %}
+<div class="dark:bg-gradient-to-b dark:from-violet-950/20 dark:to-surface bg-gradient-to-b from-violet-50 to-white py-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 mb-3 font-medium">{{ _('label_releases_title') }}</p>
+        <h1 class="text-3xl sm:text-4xl font-extrabold dark:text-white text-gray-900 mb-2">{{ label_name }}</h1>
+        <p class="text-lg dark:text-slate-400 text-gray-500">{{ items|length }} {{ _('label_releases_count') }}</p>
+        <a href="{{ back_url }}"
+           class="inline-flex items-center gap-2 mt-6 text-sm dark:text-violet-400 text-violet-600 hover:underline">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+            </svg>
+            {{ back_text }}
+        </a>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+{% if items %}
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for item in items %}
+    <div class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl overflow-hidden flex flex-col"
+         data-aos="fade-up" data-aos-delay="{{ loop.index0 * 50 }}">
+        <div class="aspect-square overflow-hidden relative group carousel"
+             {% if item.discogs_id %}data-discogs-id="{{ item.discogs_id }}"{% endif %}
+             {% if item.images_json %}data-images='{{ item.images_json }}'{% endif %}>
+            {% if item.cover_url %}
+            <img src="{{ item.cover_url }}" alt="{{ item.title }}"
+                 class="carousel-slide w-full h-full object-cover active"
+                 loading="lazy">
+            {% else %}
+            <div class="carousel-slide w-full h-full flex items-center justify-center dark:bg-white/5 bg-gray-100 active">
+                <svg class="w-16 h-16 dark:text-slate-600 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
+                </svg>
+            </div>
+            {% endif %}
+            <button class="carousel-btn carousel-prev absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                    onclick="carouselNav(this.closest('.carousel'), -1)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button class="carousel-btn carousel-next absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                    onclick="carouselNav(this.closest('.carousel'), 1)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+            <div class="carousel-dots absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5 z-10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+        </div>
+        <div class="p-4 flex-1 flex flex-col">
+            {% if item.url %}
+            <a href="{{ item.url }}" class="font-semibold dark:text-white text-gray-900 text-base hover:underline">{{ item.title }}</a>
+            {% else %}
+            <h3 class="font-semibold dark:text-white text-gray-900 text-base">{{ item.title }}</h3>
+            {% endif %}
+            <p class="text-sm dark:text-slate-400 text-gray-500 mt-1">{{ item.artist }}</p>
+            {% if item.year %}
+            <p class="text-sm dark:text-slate-500 text-gray-400 mt-auto pt-2">{{ item.year }}</p>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="text-center py-16">
+    <p class="dark:text-slate-500 text-gray-400 text-lg">{{ _('no_variants') }}</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+{% include '_carousel.js' %}
+
+// Инициализация каруселей из images_json (для плейлистных релизов)
+document.querySelectorAll('.carousel[data-images]').forEach(container => {
+    let images;
+    try { images = JSON.parse(container.dataset.images || '[]'); } catch { images = []; }
+    if (images.length <= 1) {
+        container.querySelectorAll('.carousel-btn, .carousel-dots').forEach(el => el.remove());
+        return;
+    }
+    const first = container.querySelector('.carousel-slide');
+    for (let i = 1; i < images.length; i++) {
+        const img = document.createElement('img');
+        img.src = images[i];
+        img.alt = '';
+        img.className = 'carousel-slide w-full h-full object-cover absolute inset-0 transition-opacity duration-300';
+        img.loading = 'lazy';
+        img.style.opacity = '0';
+        first.parentNode.insertBefore(img, container.querySelector('.carousel-btn'));
+    }
+    first.classList.add('absolute', 'inset-0', 'transition-opacity', 'duration-300');
+    first.style.opacity = '1';
+    _buildDots(container, images.length);
+});
+</script>
+{% endblock %}

@@ -15,30 +15,51 @@
                 <h1 class="text-3xl sm:text-4xl font-extrabold bg-gradient-to-r from-green-400 to-cyan-500 bg-clip-text text-transparent mb-2">
                     {{ playlist.name }}
                 </h1>
+                {% set total = all_albums|length %}
+                {% set with_vinyl = all_albums|selectattr('releases')|list|length %}
+                {% set no_vinyl = total - with_vinyl %}
                 <p class="dark:text-slate-400 text-gray-500">
-                    {{ playlist.owner_name }} &middot; {{ playlist.total_tracks }} {{ _('playlist_tracks') }} &middot; {{ albums|length }} {{ _('playlist_albums_count') }}
+                    {{ playlist.owner_name }} &middot; {{ playlist.total_tracks }} {{ _('playlist_tracks') }} &middot; {{ total }} {{ _('playlist_albums_count') }}
                 </p>
+                <div class="flex flex-wrap gap-3 mt-2 justify-center sm:justify-start">
+                    <span class="text-xs px-2.5 py-1 rounded-full dark:bg-white/5 bg-gray-100 dark:text-slate-300 text-gray-600 border dark:border-white/5 border-gray-200">
+                        {{ _('playlist_stat_total') }}: {{ total }}
+                    </span>
+                    <span class="text-xs px-2.5 py-1 rounded-full dark:bg-green-500/10 bg-green-50 dark:text-green-400 text-green-700 border dark:border-green-500/20 border-green-200">
+                        {{ _('playlist_stat_with_vinyl') }}: {{ with_vinyl }}
+                    </span>
+                    <span class="text-xs px-2.5 py-1 rounded-full dark:bg-red-500/10 bg-red-50 dark:text-red-400 text-red-700 border dark:border-red-500/20 border-red-200">
+                        {{ _('playlist_stat_no_vinyl') }}: {{ no_vinyl }}
+                    </span>
+                </div>
+                {% set is_searching = search_status.status == 'searching' %}
                 <div class="flex items-center gap-3 mt-4 justify-center sm:justify-start">
                     <a href="{{ url_for('playlists') }}"
                        class="text-sm dark:text-slate-400 text-gray-500 hover:dark:text-white hover:text-gray-900 transition-colors">
                         &larr; {{ _('playlist_back') }}
                     </a>
                     <button id="searchVinylBtn" onclick="startVinylSearch()"
-                            class="px-5 py-2 rounded-xl bg-gradient-to-r from-violet-500 to-cyan-500 text-white font-semibold text-sm hover:opacity-90 transition-opacity">
+                            {% if is_searching %}disabled{% endif %}
+                            class="px-5 py-2 rounded-xl bg-gradient-to-r from-violet-500 to-cyan-500 text-white font-semibold text-sm hover:opacity-90 transition-opacity{% if is_searching %} opacity-50 cursor-not-allowed{% endif %}">
                         {{ _('playlist_search_vinyl') }}
                     </button>
                 </div>
                 <!-- Прогресс-бар -->
-                <div id="searchProgress" class="hidden mt-4 max-w-md">
+                {% set bar_pct = ((search_status.current / search_status.total * 100) | int) if search_status.total else 0 %}
+                <div id="searchProgress" class="{% if not is_searching %}hidden {% endif %}mt-4 max-w-md">
                     <div class="flex items-center gap-2 mb-2">
                         <svg class="w-4 h-4 dark:text-violet-400 text-violet-600 animate-spin" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                         </svg>
-                        <span id="searchText" class="text-sm dark:text-slate-300 text-gray-600">{{ _('playlist_searching') }}</span>
+                        <span id="searchText" class="text-sm dark:text-slate-300 text-gray-600">
+                            {% if is_searching %}{{ _('playlist_searching') }} {{ search_status.current }}/{{ search_status.total }}{% else %}{{ _('playlist_searching') }}{% endif %}
+                        </span>
                     </div>
-                    <div class="w-full dark:bg-white/10 bg-gray-200 rounded-full h-2 overflow-hidden">
-                        <div id="searchBar" class="h-full bg-gradient-to-r from-violet-500 to-cyan-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+                    <div class="w-full dark:bg-white/10 bg-gray-200 rounded-full h-2 overflow-hidden"
+                         role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                         aria-valuenow="{{ bar_pct }}" id="searchBarWrap">
+                        <div id="searchBar" class="h-full bg-gradient-to-r from-violet-500 to-cyan-500 rounded-full transition-all duration-300" style="width: {{ bar_pct }}%"></div>
                     </div>
                 </div>
             </div>
@@ -48,17 +69,26 @@
 {% endblock %}
 
 {% block content %}
-<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+<div class="flex items-center gap-3 mb-6">
+    <label class="relative inline-flex items-center cursor-pointer">
+        <input type="checkbox" id="hideNoVinyl" class="sr-only peer" onchange="toggleNoVinyl()">
+        <div class="w-9 h-5 dark:bg-white/10 bg-gray-200 rounded-full peer peer-checked:bg-violet-500 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full"></div>
+    </label>
+    <span class="text-sm dark:text-slate-300 text-gray-600">{{ _('playlist_hide_no_vinyl') }}</span>
+</div>
+
+<div id="albumGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
     {% for item in albums %}
-    {% set album = item.album %}
-    {% set vinyl_count = item.vinyl_results|length %}
-    <a href="{{ url_for('playlist_album', playlist_id=playlist.id, album_id=album.id) }}"
-       class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl overflow-hidden hover:dark:border-violet-500/50 hover:border-violet-300 transition-all duration-300 flex flex-col"
-       data-aos="fade-up" data-aos-delay="{{ loop.index0 % 5 * 50 }}">
+    {% set master = item.master %}
+    {% set release_count = item.releases|length %}
+    <a href="{{ url_for('playlist_album', playlist_id=playlist.id, master_id=master.id) }}"
+       class="album-card dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl overflow-hidden hover:dark:border-violet-500/50 hover:border-violet-300 transition-all duration-300 flex flex-col"
+       data-vinyl="{{ release_count }}"
+       data-aos="fade-up">
         <div class="aspect-square overflow-hidden">
-            {% if album.image_url %}
-            <img src="{{ album.image_url }}" alt="{{ album.name }}"
-                 class="w-full h-full object-cover" loading="lazy">
+            {% if master.image_url %}
+            <img src="{{ master.image_url }}" alt="{{ master.title }}"
+                 class="w-full h-full object-cover" loading="{{ 'eager' if loop.index0 < 20 else 'lazy' }}" {% if loop.index0 < 10 %}fetchpriority="high"{% endif %}>
             {% else %}
             <div class="w-full h-full flex items-center justify-center dark:bg-white/5 bg-gray-100">
                 <svg class="w-12 h-12 dark:text-slate-600 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -68,17 +98,17 @@
             {% endif %}
         </div>
         <div class="p-3">
-            <h3 class="font-semibold dark:text-white text-gray-900 text-sm truncate">{{ album.name }}</h3>
-            <p class="text-xs dark:text-slate-400 text-gray-500 truncate mt-0.5">{{ album.artist }}</p>
+            <h3 class="font-semibold dark:text-white text-gray-900 text-sm truncate">{{ master.title }}</h3>
+            <p class="text-xs dark:text-slate-400 text-gray-500 truncate mt-0.5">{{ master.artist }}</p>
             <div class="flex items-center justify-between mt-2">
-                {% if album.release_year %}
-                <span class="text-xs dark:text-slate-500 text-gray-400">{{ album.release_year }}</span>
+                {% if master.year %}
+                <span class="text-xs dark:text-slate-500 text-gray-400">{{ master.year }}</span>
                 {% else %}
                 <span></span>
                 {% endif %}
-                {% if vinyl_count %}
+                {% if release_count %}
                 <span class="text-xs px-2 py-0.5 rounded-full dark:bg-green-500/20 bg-green-100 dark:text-green-300 text-green-700 font-medium">
-                    {{ vinyl_count }} vinyl
+                    {{ release_count }} vinyl
                 </span>
                 {% endif %}
             </div>
@@ -86,11 +116,29 @@
     </a>
     {% endfor %}
 </div>
+{% include '_pagination.html' %}
 {% endblock %}
 
 {% block scripts %}
 <script>
 const playlistId = {{ playlist.id }};
+
+const HIDE_NO_VINYL_KEY = 'playlist_hide_no_vinyl';
+function toggleNoVinyl() {
+    const hide = document.getElementById('hideNoVinyl').checked;
+    localStorage.setItem(HIDE_NO_VINYL_KEY, hide ? '1' : '0');
+    document.querySelectorAll('.album-card').forEach(card => {
+        card.style.display = (hide && card.dataset.vinyl === '0') ? 'none' : '';
+    });
+}
+// Восстанавливаем сохранённое состояние при загрузке
+(function() {
+    const cb = document.getElementById('hideNoVinyl');
+    if (cb && localStorage.getItem(HIDE_NO_VINYL_KEY) === '1') {
+        cb.checked = true;
+        toggleNoVinyl();
+    }
+})();
 
 function startVinylSearch() {
     const btn = document.getElementById('searchVinylBtn');
@@ -120,6 +168,7 @@ function pollSearchStatus() {
                     if (data.total > 0) {
                         const pct = Math.round(data.current / data.total * 100);
                         bar.style.width = pct + '%';
+                        document.getElementById('searchBarWrap').setAttribute('aria-valuenow', pct);
                         text.textContent = `{{ _('playlist_searching') }} ${data.current}/${data.total}`;
                     }
                 } else if (data.status === 'done') {
@@ -137,6 +186,11 @@ function pollSearchStatus() {
             })
             .catch(() => {});
     }, 2000);
+}
+
+// Если поиск уже идёт (статус пришёл с сервера) — сразу запускаем поллинг
+if ({{ 'true' if search_status.status == 'searching' else 'false' }}) {
+    pollSearchStatus();
 }
 </script>
 {% endblock %}

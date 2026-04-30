@@ -160,7 +160,7 @@ def sync_playlist(playlist_url):
     Returns:
         SpotifyPlaylist или None при ошибке
     """
-    from models import PlaylistAlbum, SpotifyAlbum, SpotifyPlaylist, db
+    from models import MasterRelease, PlaylistMaster, SpotifyPlaylist, db
 
     playlist_id = parse_playlist_url(playlist_url)
     if not playlist_id:
@@ -184,7 +184,7 @@ def sync_playlist(playlist_url):
         playlist.owner_name = meta.get("owner", {}).get("display_name", "")
         playlist.total_tracks = meta.get("tracks", {}).get("total", 0)
         # Удаляем старые связи для переиндексации
-        PlaylistAlbum.query.filter_by(playlist_id=playlist.id).delete()
+        PlaylistMaster.query.filter_by(playlist_id=playlist.id).delete()
     else:
         playlist = SpotifyPlaylist(
             spotify_id=playlist_id,
@@ -197,27 +197,40 @@ def sync_playlist(playlist_url):
         db.session.add(playlist)
         db.session.flush()
 
-    # Альбомы
+    # Альбомы → MasterRelease
     albums_data = client.extract_albums(playlist_id)
 
     for data in albums_data:
         track_names = data.pop("track_names")
+        spotify_album_id = data["spotify_album_id"]
 
-        album = SpotifyAlbum.query.filter_by(spotify_album_id=data["spotify_album_id"]).first()
-        if not album:
-            album = SpotifyAlbum(**data)
-            db.session.add(album)
+        master = MasterRelease.query.filter_by(spotify_album_id=spotify_album_id).first()
+        if not master:
+            master = MasterRelease(
+                spotify_album_id=spotify_album_id,
+                title=data["name"],
+                artist=data["artist"],
+                year=data.get("release_year"),
+                image_url=data.get("image_url"),
+                album_type=data.get("album_type"),
+                total_tracks=data.get("total_tracks"),
+            )
+            db.session.add(master)
             db.session.flush()
         else:
-            for key, val in data.items():
-                setattr(album, key, val)
+            master.title = data["name"]
+            master.artist = data["artist"]
+            master.year = data.get("release_year")
+            master.image_url = data.get("image_url")
+            master.album_type = data.get("album_type")
+            master.total_tracks = data.get("total_tracks")
 
-        pa = PlaylistAlbum(
+        pm = PlaylistMaster(
             playlist_id=playlist.id,
-            album_id=album.id,
+            master_release_id=master.id,
             track_names=json.dumps(track_names, ensure_ascii=False),
         )
-        db.session.add(pa)
+        db.session.add(pm)
 
     db.session.commit()
     logger.info("Синхронизирован плейлист '%s': %d альбомов", playlist.name, len(albums_data))
