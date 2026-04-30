@@ -24,8 +24,8 @@ class SpotifyPlaylist(db.Model):
         onupdate=lambda: datetime.now(timezone.utc),
     )
 
-    albums = db.relationship(
-        "PlaylistAlbum", back_populates="playlist", lazy="select", cascade="all, delete-orphan"
+    masters = db.relationship(
+        "PlaylistMaster", back_populates="playlist", lazy="select", cascade="all, delete-orphan"
     )
 
     def __repr__(self):

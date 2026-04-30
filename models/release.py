@@ -9,7 +9,8 @@ class Release(db.Model):
     __tablename__ = "releases"
 
     id = db.Column(db.Integer, primary_key=True)
-    discogs_id = db.Column(db.Integer, unique=True, nullable=False)
+    discogs_id = db.Column(db.Integer, unique=True, nullable=True)
+    discogs_url = db.Column(db.String(1000), nullable=True)
     title = db.Column(db.String(500), nullable=False)
     artist = db.Column(db.String(500), nullable=False)
 
