@@ -47,6 +47,10 @@
     {% block head %}{% endblock %}
 </head>
 <body class="dark:bg-surface dark:text-slate-100 bg-white text-gray-900 font-sans transition-colors duration-300 min-h-screen flex flex-col">
+    <a href="#main-content"
+       class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-violet-500 focus:text-white focus:font-medium focus:shadow-lg">
+        Skip to content
+    </a>
     <!-- Navbar -->
     <nav class="dark:bg-surface/80 bg-white/80 backdrop-blur-xl border-b dark:border-white/10 border-gray-200 sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
@@ -106,7 +110,7 @@
     {% block fullwidth %}{% endblock %}
 
     <!-- Main content -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full">
+    <main id="main-content" tabindex="-1" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full">
         {% block content %}{% endblock %}
     </main>
 
@@ -125,6 +129,13 @@
     <script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
     <script>AOS.init({ once: true });</script>
     <script>
+    function _updateThemeButtonLabel() {
+        const btn = document.getElementById('themeBtn');
+        if (!btn) return;
+        const isDark = document.documentElement.classList.contains('dark');
+        btn.setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
+        btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+    }
     function toggleTheme() {
         const html = document.documentElement;
         const isDark = html.classList.contains('dark');
@@ -137,6 +148,7 @@
             html.setAttribute('data-theme', 'dark');
             localStorage.setItem('theme', 'dark');
         }
+        _updateThemeButtonLabel();
     }
     // Restore theme
     (function() {
@@ -150,6 +162,7 @@
             html.setAttribute('data-theme', 'dark');
         }
     })();
+    document.addEventListener('DOMContentLoaded', _updateThemeButtonLabel);
     function promptWishlist() {
         const username = prompt('{{ _("prompt_username") }}');
         if (username) window.location.href = '/wishlist/' + encodeURIComponent(username);

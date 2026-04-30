@@ -32,14 +32,14 @@
                         class="w-full px-4 py-3.5 rounded-xl dark:bg-white/5 bg-gray-50 border dark:border-white/10 border-gray-300 dark:text-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-violet-500/50 focus:border-violet-500 transition-all duration-200">
                     <option value="" disabled selected class="dark:bg-surface-card bg-white">{{ _('option_select_year') }}</option>
                     <option value="0" class="dark:bg-surface-card bg-white">{{ _('option_all_time') }}</option>
-                    {% for y in range(2026, 2022, -1) %}
+                    {% for y in range(current_year, current_year - 30, -1) %}
                     <option value="{{ y }}" class="dark:bg-surface-card bg-white">{{ y }}</option>
                     {% endfor %}
                 </select>
             </div>
 
             <button type="submit"
-                    class="w-full py-3.5 px-6 rounded-xl font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/10 focus:outline-none focus:ring-2 focus:ring-violet-500/50 transition-all duration-200">
+                    class="w-full py-3.5 px-6 rounded-xl font-semibold text-white bg-gradient-to-r from-violet-500 to-cyan-500 hover:opacity-90 shadow-lg shadow-violet-500/20 focus:outline-none focus:ring-2 focus:ring-violet-500/50 transition-all duration-200">
                 {{ _('btn_show_stats') }}
             </button>
         </form>

@@ -20,7 +20,8 @@
                     {{ _('sync_wishlist') }}
                 </p>
             </div>
-            <div class="w-full dark:bg-white/10 bg-gray-200 rounded-full h-2 overflow-hidden">
+            <div class="w-full dark:bg-white/10 bg-gray-200 rounded-full h-2 overflow-hidden"
+                 role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="syncBarWrap">
                 <div id="syncBar" class="h-full bg-gradient-to-r from-violet-500 to-cyan-500 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
             </div>
             <p id="syncCount" class="dark:text-slate-500 text-gray-400 text-xs mt-2"></p>
@@ -30,6 +31,7 @@
             {{ total_count }} {{ _('release_in_wishlist') if total_count == 1 else _('releases_in_wishlist') }}
         </p>
         <a href="{{ url_for('wishlist', username=username, refresh=1) }}"
+           onclick="return confirm({{ _('refresh_confirm') | tojson }})"
            class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium dark:text-amber-400 text-amber-600 dark:hover:text-amber-300 hover:text-amber-700 dark:bg-amber-500/10 bg-amber-50 border dark:border-amber-500/20 border-amber-200 hover:dark:border-amber-500/40 hover:border-amber-300 transition-all duration-200">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
@@ -52,23 +54,23 @@
         <input id="searchInput" type="text" placeholder="{{ _('search_placeholder') }}"
                class="w-full pl-10 pr-4 py-2.5 rounded-xl dark:bg-white/5 bg-white border dark:border-white/10 border-gray-200 dark:text-white text-gray-900 text-sm placeholder:dark:text-slate-500 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-violet-500/50 focus:border-violet-500/50 transition-all">
     </div>
-    <div class="flex items-center gap-1.5">
+    <div class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="{{ _('sort_label') }}">
         <span class="text-xs dark:text-slate-500 text-gray-400 mr-1 shrink-0">{{ _('sort_label') }}</span>
-        <button onclick="sortCards('title')" data-sort="title"
+        <button onclick="sortCards('title')" data-sort="title" aria-pressed="false"
                 class="sort-btn px-3 py-1.5 rounded-lg text-xs font-medium dark:bg-white/5 bg-gray-100 dark:text-slate-400 text-gray-500 border dark:border-white/10 border-gray-200 hover:dark:border-violet-500/50 hover:border-violet-300 transition-all">
-            {{ _('sort_title') }}
+            <span class="sort-label">{{ _('sort_title') }}</span><span class="sort-arrow"></span>
         </button>
-        <button onclick="sortCards('artist')" data-sort="artist"
+        <button onclick="sortCards('artist')" data-sort="artist" aria-pressed="false"
                 class="sort-btn px-3 py-1.5 rounded-lg text-xs font-medium dark:bg-white/5 bg-gray-100 dark:text-slate-400 text-gray-500 border dark:border-white/10 border-gray-200 hover:dark:border-violet-500/50 hover:border-violet-300 transition-all">
-            {{ _('sort_artist') }}
+            <span class="sort-label">{{ _('sort_artist') }}</span><span class="sort-arrow"></span>
         </button>
-        <button onclick="sortCards('year')" data-sort="year"
+        <button onclick="sortCards('year')" data-sort="year" aria-pressed="false"
                 class="sort-btn px-3 py-1.5 rounded-lg text-xs font-medium dark:bg-white/5 bg-gray-100 dark:text-slate-400 text-gray-500 border dark:border-white/10 border-gray-200 hover:dark:border-violet-500/50 hover:border-violet-300 transition-all">
-            {{ _('sort_year') }}
+            <span class="sort-label">{{ _('sort_year') }}</span><span class="sort-arrow"></span>
         </button>
-        <button onclick="sortCards('count')" data-sort="count"
+        <button onclick="sortCards('count')" data-sort="count" aria-pressed="false"
                 class="sort-btn px-3 py-1.5 rounded-lg text-xs font-medium dark:bg-white/5 bg-gray-100 dark:text-slate-400 text-gray-500 border dark:border-white/10 border-gray-200 hover:dark:border-violet-500/50 hover:border-violet-300 transition-all">
-            {{ _('sort_variants') }}
+            <span class="sort-label">{{ _('sort_variants') }}</span><span class="sort-arrow"></span>
         </button>
     </div>
 </div>
@@ -198,6 +200,7 @@
                     if (data.total > 0) {
                         const pct = Math.round(data.current / data.total * 100);
                         bar.style.width = pct + '%';
+                        document.getElementById('syncBarWrap').setAttribute('aria-valuenow', pct);
                         text.textContent = `{{ _('sync_progress') }} ${data.current} / ${data.total}`;
                         count.textContent = `${pct}%`;
                     } else {
@@ -280,6 +283,7 @@ function sortCards(field) {
     // Обновляем стили кнопок
     document.querySelectorAll('.sort-btn').forEach(btn => {
         const active = btn.dataset.sort === field;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
         btn.classList.toggle('dark:bg-violet-500/20', active);
         btn.classList.toggle('bg-violet-100', active);
         btn.classList.toggle('dark:text-violet-300', active);
@@ -292,9 +296,9 @@ function sortCards(field) {
         btn.classList.toggle('text-gray-500', !active);
         btn.classList.toggle('dark:border-white/10', !active);
         btn.classList.toggle('border-gray-200', !active);
-        // Стрелка направления
-        btn.textContent = btn.textContent.replace(/ [↑↓]$/, '');
-        if (active) btn.textContent += sortAsc ? ' ↑' : ' ↓';
+        // Стрелка направления — в отдельном span, не ломает i18n
+        const arrow = btn.querySelector('.sort-arrow');
+        if (arrow) arrow.textContent = active ? (sortAsc ? ' ↑' : ' ↓') : '';
     });
     // Сортируем карточки внутри каждого grid
     document.querySelectorAll('#content-sections .grid').forEach(grid => {
