@@ -136,29 +136,45 @@ class TestParseRelease:
 
 
 class TestDiscogsClient:
-    @patch("discogs_api.requests.Session")
-    def test_request_success(self, mock_session_cls):
+    """После миграции на TokenPool конструктор не принимает token —
+    токены берутся из пула (см. discogs_api._get_token_pool)."""
+
+    def _make_bucket(self):
+        """Подменяет TokenBucket чтобы _request не блокировался на rate limit."""
+        bucket = MagicMock()
+        bucket.token = "test-token"
+        bucket.wait = MagicMock()
+        bucket.update_from_headers = MagicMock()
+        return bucket
+
+    @patch("discogs_api._get_token_pool")
+    def test_request_success(self, mock_get_pool):
         """Тест успешного запроса к API."""
+        pool = MagicMock()
+        pool.acquire.return_value = self._make_bucket()
+        mock_get_pool.return_value = pool
+
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.headers = {"X-Discogs-Ratelimit-Remaining": "50"}
         mock_response.json.return_value = {"releases": []}
         mock_response.raise_for_status = MagicMock()
 
-        mock_session = MagicMock()
-        mock_session.get.return_value = mock_response
-        mock_session_cls.return_value = mock_session
-
-        client = DiscogsClient(token="test-token")
-        client.session = mock_session
+        client = DiscogsClient()
+        client.session = MagicMock()
+        client.session.get.return_value = mock_response
 
         result = client.get_collection_items("testuser")
         assert result == {"releases": []}
 
-    @patch("discogs_api.requests.Session")
-    def test_request_404(self, mock_session_cls):
+    @patch("discogs_api._get_token_pool")
+    def test_request_404(self, mock_get_pool):
         """Тест обработки 404 ошибки."""
         import requests
+
+        pool = MagicMock()
+        pool.acquire.return_value = self._make_bucket()
+        mock_get_pool.return_value = pool
 
         mock_response = MagicMock()
         mock_response.status_code = 404
@@ -167,12 +183,9 @@ class TestDiscogsClient:
             response=mock_response
         )
 
-        mock_session = MagicMock()
-        mock_session.get.return_value = mock_response
-        mock_session_cls.return_value = mock_session
-
-        client = DiscogsClient(token="test-token")
-        client.session = mock_session
+        client = DiscogsClient()
+        client.session = MagicMock()
+        client.session.get.return_value = mock_response
 
         result = client._request("https://api.discogs.com/test")
         assert result is None
