@@ -6,12 +6,17 @@ __pycache__/
 venv/
 env/
 *.db
+*.db-shm
+*.db-wal
 *.sqlite3
 .env
 .vscode/
 .idea/
 *.log
+*.pid
+.huey_worker.pid
 instance/
 .coverage
 htmlcov/
 static/cache/
+renders/
