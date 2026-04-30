@@ -1,3 +1,7 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 # Response Rules (ALWAYS FOLLOW)
 - Отвечай кратко, сразу код
 - Не повторяй задание обратно
@@ -9,141 +13,114 @@
 - Коммиты и комментарии на русском
 
 # Project: Discogs Year Stats
-Flask-приложение для анализа музыкальной коллекции Discogs по годам. Пользователь вводит username + год → интерактивные графики, хитмапы, инфографика.
+Flask-приложение для анализа музыкальной коллекции Discogs по годам + интеграция Spotify-плейлистов с поиском виниловых изданий. Пользователь вводит username + год → интерактивные графики, хитмапы, инфографика; либо URL Spotify-плейлиста → подбор винилов на Discogs.
 
 ## Stack
-- Python 3.11+, Flask, SQLite (кэш), pandas, Pillow, wordcloud
-- Frontend: Chart.js/Plotly.js, Bootstrap 5/Tailwind, AOS/GSAP
-- Lint: ruff (pyproject.toml: line-length=100, py311, rules E/F/I/N/W/UP)
+- Python 3.11+, Flask 3.1, Flask-SQLAlchemy 3.1, Flask-Migrate 4.1, SQLite
+- Huey 2.5 (SqliteHuey) — фоновые задачи (поиск винилов для плейлистов)
+- pandas, Pillow, wordcloud, requests
+- Frontend: Tailwind CDN (не Bootstrap), Chart.js v4.4.7, AOS v2.3.4, Google Fonts (Inter)
+- Тёмная тема по умолчанию (`class="dark"` на `<html>`); тогл переключает `dark` + `data-theme` + localStorage
+- Lint: ruff (pyproject.toml: line-length=100, target py310, rules E/F/I/N/W/UP, ignore E501)
 
-## Architecture
+## Commands
+```bash
+python app.py                       # запуск (debug, port 5009; автозапуск huey-воркера)
+pytest tests/                       # тесты
+pytest tests/test_stats.py::test_X  # один тест
+ruff check . && ruff format .       # линт + форматирование
+flask db migrate -m "описание"      # новая миграция
+flask db upgrade                    # применить миграции
+flask db current                    # текущая версия
+huey_consumer tasks.huey            # ручной запуск воркера (обычно стартует из app.py)
 ```
-app.py              — роуты + app factory
-config.py           — конфигурация
-models.py           — SQLite модели (releases, user_goals)
-discogs_api.py      — Discogs API клиент + rate limiting
-stats_calculator.py — движок статистики
-image_analyzer.py   — анализ обложек (Pillow)
-templates/          — Jinja2 (base, index, stats, compare)
-static/js/charts.js — рендер графиков
-static/js/animations.js — анимации
-static/css/style.css    — стили
-tests/              — pytest
-```
+
+## Архитектура (нетривиальные моменты)
+
+### Двухуровневая модель релизов
+- `MasterRelease` — абстрактный альбом (поля: `discogs_master_id`, `spotify_album_id`, `image_url`, `album_type`, `total_tracks`). Ключ дедупликации между Discogs/Spotify.
+- `Release` — конкретное физическое издание; `discogs_id` nullable (есть искусственные релизы из Spotify). Связь `master_release_id`.
+- `UserRelease` / `WantlistItem` — связи "пользователь ↔ Release" с метаданными (дата добавления, цены, рейтинг). Используют `association_proxy` к Release для обратной совместимости.
+- `SpotifyPlaylist` ←m2m через `PlaylistMaster`→ `MasterRelease` (с `track_names` JSON).
+- `CachedResult` — универсальный key-value кеш (по `username`/`year`/`key`). Спецзначения: `username="__huey__"` для прогресса фоновых задач; `year=0` для агрегатов "всё время".
+- `ReleaseImage` — все изображения релиза (lazy-load через `/api/release/<id>/images`).
+
+### Discogs API клиент (`discogs_api.py`)
+- **Token pool**: round-robin по списку токенов из `DISCOGS_TOKENS` (CSV). Каждый токен — независимый `_TokenBucket` с собственным rate limiter. Адаптируется по заголовкам `X-Discogs-Ratelimit-Remaining` / `X-Discogs-Ratelimit`. Без токена — 25 req/min, с токеном — 60.
+- `sync_collection(username)` — кеширует коллекцию в `UserRelease`+`Release`+`MasterRelease`.
+- `sync_wantlist(username)` — wantlist; обновляет глобальный `_sync_progress` dict (опрашивается через `/api/wishlist/<u>/sync-status`).
+- `sync_countries()` — отдельный проход т.к. `country` нет в basic_information, нужен `/releases/{id}`.
+- `_clean_title_for_search` — режет (Deluxe/Special/Remastered/...) для матчинга.
+
+### Spotify API (`spotify_api.py`)
+- Client Credentials Flow с автообновлением токена (нет user auth).
+- `sync_playlist(url)` парсит плейлист → группирует треки по альбомам → создаёт `MasterRelease` (по `spotify_album_id`) + `PlaylistMaster`.
+- Credentials захардкожены в `config.py` (см. ниже).
+
+### Фоновый поиск винилов (`tasks.py`)
+- Запуск через POST `/api/playlists/<id>/search-vinyl` → ставит huey-таску `search_vinyl_for_playlist`.
+- ThreadPoolExecutor (5 воркеров) внутри таски, под `db_lock` + `app_context`.
+- Прогресс в `CachedResult` (`username="__huey__"`, `year=playlist_id`, `key="vinyl_search_progress"`). Состояния: `idle`/`searching`/`done`/`error`.
+- Перед стартом сразу пишется `searching`, чтобы перезагрузка страницы показала корректное состояние до первого `_update_progress`.
+- Оптимизация: детальные данные (images/lowest_price/num_for_sale) подгружаются только для top-3 результатов или при отсутствии обложки. Ручное обновление одного альбома (`/refresh-vinyl`) тянет детали для всех.
+
+### Кеширование (3 уровня)
+1. SQLite (`models/`) — основной кеш сущностей.
+2. `CachedResult` — вычисленные результаты (доминирующие цвета, флаги "цены загружены" и т.п.).
+3. Диск — обложки в `static/cache/covers/<md5>.jpg` через `image_analyzer.cache_covers()`. Шаблоны используют `get_cached_cover_url()`.
+- `?refresh=1` параметр на роутах — принудительное обновление.
+
+### Huey-воркер
+- `app.py:_start_huey_worker` форкает `huey_consumer tasks.huey` как subprocess при `create_app()`. PID-файл `.huey_worker.pid` предотвращает дубли. В Flask debug-режиме воркер стартует только в reloader-child (`WERKZEUG_RUN_MAIN=true`).
+
+### i18n
+- Простая система: `translations/{ru,en}.json` загружаются в `app.translations`. Функция `_(key)` инжектится в Jinja через `context_processor`. Язык — cookie `lang` (default ru).
+- В роутах используется хелпер `_t(app, key)`.
 
 ## Data Flow
-1. User → username + year на index
-2. `discogs_api.py` → fetch коллекции (rate limited)
-3. Кэш в SQLite
-4. `stats_calculator.py` → метрики из кэша
-5. Рендер визуализаций в шаблоне
+
+### Discogs stats
+1. `/stats/<username>/<year>` → `sync_collection` (rate-limited, кеш в БД)
+2. Подгружаются `prices` + `countries` (отдельные проходы, флаги в `CachedResult`)
+3. `StatsCalculator(releases).get_all_stats()` → метрики
+4. `image_analyzer.get_dominant_colors()` → цвета (кеш в `CachedResult`)
+5. Рендер `stats.html`
+
+### Spotify playlist → vinyl
+1. POST `/playlists` с URL → `spotify_api.sync_playlist` → `MasterRelease` + `PlaylistMaster`
+2. Юзер кликает "Search vinyl" → POST `/api/playlists/<id>/search-vinyl` → huey-таска
+3. JS опрашивает `/api/playlists/<id>/search-status` (читает `CachedResult`)
+4. Завершено → перезагрузка страницы показывает `Release` записи на каждый `MasterRelease`
 
 ## Common Patterns
 
-### Новый роут:
-1. Роут в `app.py`
-2. Логика в `stats_calculator.py` (или новый сервис)
+### Новый роут со статистикой:
+1. Роут в `app.py` (внутри `_register_routes`)
+2. Логика в `stats_calculator.py` (или новый сервис-модуль)
 3. Шаблон в `templates/`
 4. Тест в `tests/`
 
-### Новая статистика:
-1. Метод в `stats_calculator.py`
-2. Вызов в роуте `app.py`
-3. Визуал в `templates/` + `static/js/charts.js`
+### Новая фоновая задача:
+1. `@huey.task()` в `tasks.py`
+2. Прогресс через `_update_progress(app, ...)` в `CachedResult`
+3. API-роут запуска + API-роут статуса в `app.py`
+
+## Дизайн-система (Tailwind, dark premium)
+- Backgrounds: `#0a0a0f` (surface), `#12121a` (card), `#1a1a2e` (raised)
+- Акценты: `#8b5cf6` violet, `#06b6d4` cyan, `#f472b6` pink, `#34d399` green, `#fbbf24` yellow
+- Gradient text: `bg-gradient-to-r from-violet-500 to-cyan-500 bg-clip-text text-transparent`
+- Карточки: `dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl`
+- Chart.js палитра: `['#8b5cf6','#06b6d4','#f472b6','#34d399','#fbbf24','#f87171','#a78bfa','#22d3ee','#fb923c','#818cf8']`
+- `static/css/style.css` минимальный — только `cover-grid`, `glow-card`, `skeleton`, scrollbar.
 
 ## DO NOT TOUCH (без явной просьбы)
-- config.py
-- migrations/
-- .github/
-- .pre-commit-config.yaml
-- alembic/env.py
+- `config.py`
+- `migrations/`
+- `.github/`
+- `.pre-commit-config.yaml`
 
 ## Git
 - `main` → stable, `dev` → integration
 - Ветки: `feature/*`, `bugfix/*`, `hotfix/*`
 - Merge в `dev` с `--no-ff`
 - Префиксы: `feat:`, `fix:`, `refactor:`, `style:`, `docs:`, `test:`, `chore:`
-
-## Commands
-```bash
-python app.py          # запуск
-pytest tests/          # тесты
-ruff check . && ruff format .  # линт
-flask db migrate -m "описание"  # новая миграция
-flask db upgrade       # применить миграции
-flask db current       # текущая версия
-```# Response Rules (ALWAYS FOLLOW)
-- Отвечай кратко, сразу код
-- Не повторяй задание обратно
-- Без вступлений ("Конечно!", "Давайте...", "Отличный вопрос!")
-- Комментарии в коде — только где неочевидная логика
-- Не предлагай улучшения/рефакторинг если не просили
-- Не читай файлы которые не указаны в задаче
-- Не трогай соседний код при фиксе бага
-- Коммиты и комментарии на русском
-
-# Project: Discogs Year Stats
-Flask-приложение для анализа музыкальной коллекции Discogs по годам. Пользователь вводит username + год → интерактивные графики, хитмапы, инфографика.
-
-## Stack
-- Python 3.11+, Flask, SQLite (кэш), pandas, Pillow, wordcloud
-- Frontend: Chart.js/Plotly.js, Bootstrap 5/Tailwind, AOS/GSAP
-- Lint: ruff (pyproject.toml: line-length=100, py311, rules E/F/I/N/W/UP)
-
-## Architecture
-```
-app.py              — роуты + app factory
-config.py           — конфигурация
-models.py           — SQLite модели (releases, user_goals)
-discogs_api.py      — Discogs API клиент + rate limiting
-stats_calculator.py — движок статистики
-image_analyzer.py   — анализ обложек (Pillow)
-templates/          — Jinja2 (base, index, stats, compare)
-static/js/charts.js — рендер графиков
-static/js/animations.js — анимации
-static/css/style.css    — стили
-tests/              — pytest
-```
-
-## Data Flow
-1. User → username + year на index
-2. `discogs_api.py` → fetch коллекции (rate limited)
-3. Кэш в SQLite
-4. `stats_calculator.py` → метрики из кэша
-5. Рендер визуализаций в шаблоне
-
-## Common Patterns
-
-### Новый роут:
-1. Роут в `app.py`
-2. Логика в `stats_calculator.py` (или новый сервис)
-3. Шаблон в `templates/`
-4. Тест в `tests/`
-
-### Новая статистика:
-1. Метод в `stats_calculator.py`
-2. Вызов в роуте `app.py`
-3. Визуал в `templates/` + `static/js/charts.js`
-
-## DO NOT TOUCH (без явной просьбы)
-- config.py
-- migrations/
-- .github/
-- .pre-commit-config.yaml
-- alembic/env.py
-
-## Git
-- `main` → stable, `dev` → integration
-- Ветки: `feature/*`, `bugfix/*`, `hotfix/*`
-- Merge в `dev` с `--no-ff`
-- Префиксы: `feat:`, `fix:`, `refactor:`, `style:`, `docs:`, `test:`, `chore:`
-
-## Commands
-```bash
-python app.py          # запуск
-pytest tests/          # тесты
-ruff check . && ruff format .  # линт
-flask db migrate -m "описание"  # новая миграция
-flask db upgrade       # применить миграции
-flask db current       # текущая версия
-```
