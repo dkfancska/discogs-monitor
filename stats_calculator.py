@@ -133,18 +133,16 @@ class StatsCalculator:
     def top_artists_with_covers(self, limit=6):
         """Топ артистов с обложкой-представителем для визуальной сетки."""
         artist_counts = Counter(r.artist for r in self.releases)
+        # Один проход по релизам — собираем первую обложку для каждого артиста
+        artist_covers: dict[str, str] = {}
+        for r in self.releases:
+            if r.cover_url and r.artist not in artist_covers:
+                artist_covers[r.artist] = r.cover_url
         top = artist_counts.most_common(limit)
-
-        result = []
-        for artist_name, count in top:
-            # Берём первый релиз с обложкой как представителя
-            cover = None
-            for r in self.releases:
-                if r.artist == artist_name and r.cover_url:
-                    cover = r.cover_url
-                    break
-            result.append({"name": artist_name, "count": count, "cover_url": cover})
-        return result
+        return [
+            {"name": name, "count": count, "cover_url": artist_covers.get(name)}
+            for name, count in top
+        ]
 
     def monthly_releases_with_covers(self):
         """Релизы по месяцам с обложками для визуализации."""
@@ -184,8 +182,8 @@ class StatsCalculator:
         }
 
     def country_stats(self, limit=15):
-        """Статистика по странам происхождения."""
-        country_counts = Counter(r.country for r in self.releases if r.country)
+        """Статистика по странам происхождения. Sentinel "—" игнорируется."""
+        country_counts = Counter(r.country for r in self.releases if r.country and r.country != "—")
         top = country_counts.most_common(limit)
         return {"labels": [c for c, _ in top], "data": [n for _, n in top]}
 

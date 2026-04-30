@@ -9,10 +9,14 @@ from pathlib import Path
 import requests
 from PIL import Image
 
+from config import Config
+
 logger = logging.getLogger(__name__)
 
 # Директория для кеша обложек
 COVER_CACHE_DIR = Path(__file__).parent / "static" / "cache" / "covers"
+
+_DOWNLOAD_HEADERS = {"User-Agent": Config.DISCOGS_USER_AGENT}
 
 
 def _ensure_cache_dir():
@@ -40,7 +44,7 @@ def download_cover(url):
 
     # Скачиваем
     try:
-        response = requests.get(url, timeout=10)
+        response = requests.get(url, timeout=10, headers=_DOWNLOAD_HEADERS)
         response.raise_for_status()
         cache_path.write_bytes(response.content)
         return response.content
