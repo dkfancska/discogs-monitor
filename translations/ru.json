@@ -22,6 +22,7 @@
     "albums_added": "альбомов добавлено",
     "all_time": "Всё время",
     "btn_refresh": "Обновить",
+    "refresh_confirm": "Принудительное обновление перезагрузит данные из Discogs API. Это может занять несколько минут. Продолжить?",
     "btn_compare_years": "Сравнить годы",
     "btn_back": "Назад",
 
@@ -94,6 +95,8 @@
 
     "section_palette": "Палитра",
     "palette_title": "Цвета вашей коллекции",
+    "palette_hint": "Доминирующие цвета обложек — кликни чтобы скопировать hex",
+    "palette_copied": "Скопировано!",
 
     "section_albums_by_month": "Albums by Month",
     "albums_count_label": "альбомов",
@@ -190,6 +193,16 @@
     "playlist_sync_error": "Ошибка загрузки плейлиста из Spotify",
     "playlist_vinyl_not_searched": "не искали",
     "playlist_vinyl_editions": "Виниловые издания",
+    "playlist_vinyl_count": "изданий",
+    "playlist_hide_no_vinyl": "Скрыть альбомы без винила",
+    "playlist_stat_total": "Всего",
+    "playlist_stat_with_vinyl": "С винилом",
+    "playlist_stat_no_vinyl": "Без винила",
+    "playlist_refresh_vinyl": "Обновить винилы",
+    "playlist_refreshing": "Обновление...",
+
+    "label_releases_title": "Релизы лейбла",
+    "label_releases_count": "релизов",
 
     "lang_switch": "EN"
 }

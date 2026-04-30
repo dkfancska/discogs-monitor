@@ -22,6 +22,7 @@
     "albums_added": "albums added",
     "all_time": "All time",
     "btn_refresh": "Refresh",
+    "refresh_confirm": "Force refresh will reload data from Discogs API. This may take several minutes. Continue?",
     "btn_compare_years": "Compare years",
     "btn_back": "Back",
 
@@ -94,6 +95,8 @@
 
     "section_palette": "Palette",
     "palette_title": "Your collection colors",
+    "palette_hint": "Dominant cover colors — click to copy hex",
+    "palette_copied": "Copied!",
 
     "section_albums_by_month": "Albums by Month",
     "albums_count_label": "albums",
@@ -190,6 +193,16 @@
     "playlist_sync_error": "Error loading playlist from Spotify",
     "playlist_vinyl_not_searched": "not searched",
     "playlist_vinyl_editions": "Vinyl editions",
+    "playlist_vinyl_count": "editions",
+    "playlist_hide_no_vinyl": "Hide albums without vinyl",
+    "playlist_stat_total": "Total",
+    "playlist_stat_with_vinyl": "With vinyl",
+    "playlist_stat_no_vinyl": "No vinyl",
+    "playlist_refresh_vinyl": "Refresh vinyl",
+    "playlist_refreshing": "Refreshing...",
+
+    "label_releases_title": "Label releases",
+    "label_releases_count": "releases",
 
     "lang_switch": "RU"
 }
