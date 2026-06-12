@@ -114,6 +114,7 @@ def create_app(config_class=Config):
         try:
             _ls = _get_last_synced_human()
         except Exception:
+            logger.debug("Не удалось получить last_synced", exc_info=True)
             _ls = None
         return {
             "_": _,
