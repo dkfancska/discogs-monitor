@@ -111,7 +111,17 @@ def create_app(config_class=Config):
             logger.warning("Missing i18n key '%s' (no fallback)", key)
             return key
 
-        return {"_": _, "current_lang": lang, "current_year": _dt.now().year}
+        try:
+            _ls = _get_last_synced_human()
+        except Exception:
+            _ls = None
+        return {
+            "_": _,
+            "current_lang": lang,
+            "current_year": _dt.now().year,
+            "owner": app.config.get("OWNER_USERNAME", ""),
+            "last_synced": _ls,
+        }
 
     # Инициализация БД
     from flask_migrate import Migrate
@@ -125,7 +135,8 @@ def create_app(config_class=Config):
     _register_routes(app)
     _register_error_handlers(app)
 
-    _start_huey_worker()
+    if not app.config.get("TESTING"):
+        _start_huey_worker()
 
     logger.info("Приложение запущено")
     return app
@@ -158,6 +169,33 @@ def _t(app, key):
     if lang not in app.translations:
         lang = "ru"
     return app.translations[lang].get(key, key)
+
+
+def _get_last_synced_human():
+    """Человекочитаемое 'N назад' из CachedResult(__sync__/last_synced) или None."""
+    from datetime import datetime, timezone
+
+    from models import CachedResult
+
+    rec = CachedResult.query.filter_by(username="__sync__", year=0, key="last_synced").first()
+    if not rec:
+        return None
+    try:
+        ts = datetime.fromisoformat(rec.value)
+    except ValueError:
+        return None
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    delta = datetime.now(timezone.utc) - ts
+    mins = int(delta.total_seconds() // 60)
+    if mins < 1:
+        return "только что"
+    if mins < 60:
+        return f"{mins} мин назад"
+    hours = mins // 60
+    if hours < 24:
+        return f"{hours} ч назад"
+    return f"{hours // 24} дн назад"
 
 
 def _register_routes(app):
