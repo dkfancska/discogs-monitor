@@ -47,7 +47,7 @@ class Config:
 
     # Владелец витрины — единственный пользователь Discogs.
     # Подставь свой Discogs-handle вместо CHANGE_ME.
-    OWNER_USERNAME = "CHANGE_ME"
+    OWNER_USERNAME = "pgolod"
 
     # Кеширование
     CACHE_TIMEOUT = 3600  # 1 час в секундах
