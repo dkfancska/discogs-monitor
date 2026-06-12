@@ -890,20 +890,20 @@ def _register_routes(app):
 
         return jsonify(get_status())
 
-    @app.route("/compare/<username>")
-    def compare(username):
+    @app.route("/compare")
+    def compare():
         from models import UserRelease
         from stats_calculator import StatsCalculator
 
-        # Получаем параметры — годы для сравнения
+        owner = app.config["OWNER_USERNAME"]
+
         year1 = request.args.get("year1", type=int)
         year2 = request.args.get("year2", type=int)
 
-        # Список доступных годов
         available_years = sorted(
             {
                 r.year_added
-                for r in UserRelease.query.filter_by(username=username)
+                for r in UserRelease.query.filter_by(username=owner)
                 .with_entities(UserRelease.year_added)
                 .distinct()
             },
@@ -911,25 +911,24 @@ def _register_routes(app):
         )
 
         if not available_years:
-            flash(_t(app, "flash_no_user_data").replace("{username}", username), "warning")
+            flash(_t(app, "flash_no_user_data").replace("{username}", owner), "warning")
             return redirect(url_for("index"))
 
         stats1 = None
         stats2 = None
 
         if year1:
-            releases1 = UserRelease.query.filter_by(username=username, year_added=year1).all()
+            releases1 = UserRelease.query.filter_by(username=owner, year_added=year1).all()
             if releases1:
                 stats1 = StatsCalculator(releases1).get_all_stats()
 
         if year2:
-            releases2 = UserRelease.query.filter_by(username=username, year_added=year2).all()
+            releases2 = UserRelease.query.filter_by(username=owner, year_added=year2).all()
             if releases2:
                 stats2 = StatsCalculator(releases2).get_all_stats()
 
         return render_template(
             "compare.html",
-            username=username,
             available_years=available_years,
             year1=year1,
             year2=year2,

@@ -101,6 +101,13 @@ def test_wishlist_data_api(client, app):
     assert resp.get_json()["total_count"] == 1
 
 
+def test_compare_renders(client, app):
+    with app.app_context():
+        seed_release(discogs_id=1, year_added=2024)
+    resp = client.get("/compare")
+    assert resp.status_code == 200
+
+
 def test_wishlist_groups_by_master(client, app):
     from datetime import datetime
 

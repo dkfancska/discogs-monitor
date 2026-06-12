@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{{ _('compare_title') }} — {{ username }}{% endblock %}
+{% block title %}{{ _('compare_title') }} — {{ owner }}{% endblock %}
 
 {% block content %}
 <div class="text-center mb-8" data-aos="fade-down">
@@ -9,7 +9,7 @@
             {{ _('compare_title') }}
         </span>
     </h1>
-    <h2 class="text-xl dark:text-slate-400 text-gray-500 font-medium">{{ username }}</h2>
+    <h2 class="text-xl dark:text-slate-400 text-gray-500 font-medium">{{ owner }}</h2>
 </div>
 
 <!-- Year selection form -->
@@ -151,11 +151,11 @@
 
 <!-- Detailed stats links -->
 <div class="text-center flex flex-wrap justify-center gap-3" data-aos="fade-up">
-    <a href="{{ url_for('stats', username=username, year=year1) }}"
+    <a href="{{ url_for('year_stats', year=year1) }}"
        class="px-5 py-2 rounded-full text-sm font-medium dark:bg-white/5 bg-gray-100 dark:text-violet-400 text-violet-600 dark:hover:bg-white/10 hover:bg-gray-200 border dark:border-violet-500/20 border-violet-200 transition-all duration-200">
         {{ _('detailed_for') }} {{ year1 }}
     </a>
-    <a href="{{ url_for('stats', username=username, year=year2) }}"
+    <a href="{{ url_for('year_stats', year=year2) }}"
        class="px-5 py-2 rounded-full text-sm font-medium dark:bg-white/5 bg-gray-100 dark:text-pink-400 text-pink-600 dark:hover:bg-white/10 hover:bg-gray-200 border dark:border-pink-500/20 border-pink-200 transition-all duration-200">
         {{ _('detailed_for') }} {{ year2 }}
     </a>
