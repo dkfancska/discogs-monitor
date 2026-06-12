@@ -122,6 +122,14 @@ def test_navbar_has_tabs(client):
     assert 'id="navSyncBtn"' in body
 
 
+def test_wsgi_exposes_app(monkeypatch):
+    monkeypatch.setenv("DISABLE_HUEY_WORKER", "1")
+    import wsgi
+
+    assert wsgi.app is not None
+    assert hasattr(wsgi.app, "wsgi_app")
+
+
 def test_wishlist_groups_by_master(client, app):
     from datetime import datetime
 
