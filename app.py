@@ -265,6 +265,26 @@ def _register_routes(app):
             covers=covers,
         )
 
+    @app.route("/years")
+    def years():
+        from image_analyzer import get_cached_cover_url
+        from models import UserRelease
+
+        owner = app.config["OWNER_USERNAME"]
+        releases = UserRelease.query.filter_by(username=owner).all()
+
+        by_year = {}
+        for r in releases:
+            by_year.setdefault(r.year_added, []).append(r)
+
+        year_cards = []
+        for y in sorted(by_year, reverse=True):
+            group = by_year[y]
+            previews = [get_cached_cover_url(r.cover_url) for r in group if r.cover_url][:4]
+            year_cards.append({"year": y, "count": len(group), "previews": previews})
+
+        return render_template("years.html", year_cards=year_cards, total=len(releases))
+
     @app.route("/year/<int:year>")
     def year_stats(year):
         from image_analyzer import get_cached_cover_url

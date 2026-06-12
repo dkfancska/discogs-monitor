@@ -65,3 +65,16 @@ def test_index_empty_state_hint(client):
     resp = client.get("/")
     assert resp.status_code == 200
     assert "sync-empty" in resp.get_data(as_text=True)
+
+
+def test_years_lists_years(client, app):
+    with app.app_context():
+        seed_release(discogs_id=1, year_added=2023)
+        seed_release(discogs_id=2, year_added=2024)
+        seed_release(discogs_id=3, year_added=2024)
+    resp = client.get("/years")
+    assert resp.status_code == 200
+    body = resp.get_data(as_text=True)
+    assert "/year/2024" in body
+    assert "/year/2023" in body
+    assert "/year/0" in body

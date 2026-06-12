@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('years_title') }} — {{ owner }}{% endblock %}
+
+{% block content %}
+<header class="text-center mb-10" data-aos="fade-up">
+    <h1 class="text-3xl sm:text-4xl font-extrabold bg-gradient-to-r from-violet-500 to-cyan-500 bg-clip-text text-transparent">
+        {{ _('years_title') }}
+    </h1>
+</header>
+
+{% if total == 0 %}
+<div id="sync-empty" class="max-w-md mx-auto text-center py-16">
+    <p class="dark:text-slate-400 text-gray-500">{{ _('sync_empty_hint') }}</p>
+</div>
+{% else %}
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+    <a href="{{ url_for('year_stats', year=0) }}"
+       class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl p-5 hover:dark:border-violet-500/50 hover:border-violet-300 transition-all">
+        <div class="text-2xl font-extrabold dark:text-white text-gray-900">{{ _('years_all_time') }}</div>
+        <div class="text-sm dark:text-slate-400 text-gray-500 mt-1">{{ total }} {{ _('records_word') }}</div>
+    </a>
+    {% for card in year_cards %}
+    <a href="{{ url_for('year_stats', year=card.year) }}"
+       class="dark:bg-white/5 bg-white backdrop-blur border dark:border-white/10 border-gray-200 rounded-2xl p-5 hover:dark:border-violet-500/50 hover:border-violet-300 transition-all">
+        <div class="flex items-center justify-between mb-3">
+            <div class="text-2xl font-extrabold dark:text-white text-gray-900">{{ card.year }}</div>
+            <div class="text-sm dark:text-slate-400 text-gray-500">{{ card.count }} {{ _('records_word') }}</div>
+        </div>
+        <div class="flex gap-2">
+            {% for cover in card.previews %}
+            <img src="{{ cover }}" alt="" loading="lazy"
+                 class="w-12 h-12 object-cover rounded-lg dark:bg-white/5 bg-gray-100">
+            {% endfor %}
+        </div>
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
