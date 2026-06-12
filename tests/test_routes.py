@@ -78,3 +78,24 @@ def test_years_lists_years(client, app):
     assert "/year/2024" in body
     assert "/year/2023" in body
     assert "/year/0" in body
+
+
+def test_wishlist_renders(client, app):
+    with app.app_context():
+        seed_wantlist(discogs_id=10, title="W1")
+    resp = client.get("/wishlist")
+    assert resp.status_code == 200
+
+
+def test_wishlist_empty_state(client):
+    resp = client.get("/wishlist")
+    assert resp.status_code == 200
+    assert "sync-empty" in resp.get_data(as_text=True)
+
+
+def test_wishlist_data_api(client, app):
+    with app.app_context():
+        seed_wantlist(discogs_id=11)
+    resp = client.get("/api/wishlist/data")
+    assert resp.status_code == 200
+    assert resp.get_json()["total_count"] == 1

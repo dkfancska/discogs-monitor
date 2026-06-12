@@ -4,7 +4,6 @@ import logging
 import os
 import subprocess
 import sys
-import threading
 
 from flask import (
     Flask,
@@ -331,60 +330,23 @@ def _register_routes(app):
             available_years=available_years,
         )
 
-    @app.route("/wishlist/<username>")
-    def wishlist(username):
+    @app.route("/wishlist")
+    def wishlist():
         from collections import defaultdict
 
-        from discogs_api import get_sync_progress, sync_wantlist
         from models import MasterRelease, WantlistItem
 
-        force_refresh = request.args.get("refresh", "0") == "1"
+        owner = app.config["OWNER_USERNAME"]
 
-        has_cache = WantlistItem.query.filter_by(username=username).count() > 0
-
-        # Если нет кеша или force_refresh — запускаем фоновую синхронизацию
-        if not has_cache or force_refresh:
-            progress = get_sync_progress(username)
-            already_running = progress.get("status") == "syncing"
-
-            if not already_running:
-
-                def _bg_sync():
-                    with app.app_context():
-                        try:
-                            sync_wantlist(username, force_refresh=force_refresh)
-                        except Exception:
-                            from discogs_api import _sync_progress
-
-                            _sync_progress[username] = {
-                                "status": "error",
-                                "message": _t(app, "sync_error"),
-                            }
-                            logger.exception("Ошибка фоновой синхронизации wantlist %s", username)
-
-                threading.Thread(target=_bg_sync, daemon=True).start()
-
-            return render_template(
-                "wishlist.html",
-                username=username,
-                master_groups=[],
-                no_master=[],
-                total_count=0,
-                loading=True,
-            )
-
-        # Есть кеш — показываем данные
         items = (
-            WantlistItem.query.filter_by(username=username)
+            WantlistItem.query.filter_by(username=owner)
             .order_by(WantlistItem.date_added.desc())
             .all()
         )
 
         if not items:
-            flash(f"{_t(app, 'flash_wantlist_empty')} {username}", "warning")
-            return redirect(url_for("index"))
+            return render_template("wishlist.html", master_groups=[], no_master=[], total_count=0)
 
-        # Группировка по master_release_id
         groups = defaultdict(list)
         no_master = []
         for item in items:
@@ -414,27 +376,21 @@ def _register_routes(app):
 
         return render_template(
             "wishlist.html",
-            username=username,
             master_groups=master_groups,
             no_master=no_master,
             total_count=len(items),
-            loading=False,
         )
 
-    @app.route("/api/wishlist/<username>/sync-status")
-    def wishlist_sync_status(username):
-        from discogs_api import get_sync_progress
-
-        return jsonify(get_sync_progress(username))
-
-    @app.route("/api/wishlist/<username>/data")
-    def wishlist_data(username):
+    @app.route("/api/wishlist/data")
+    def wishlist_data():
         from collections import defaultdict
 
         from models import MasterRelease, WantlistItem
 
+        owner = app.config["OWNER_USERNAME"]
+
         items = (
-            WantlistItem.query.filter_by(username=username)
+            WantlistItem.query.filter_by(username=owner)
             .order_by(WantlistItem.date_added.desc())
             .all()
         )
@@ -484,15 +440,17 @@ def _register_routes(app):
             }
         )
 
-    @app.route("/wishlist/<username>/master/<int:master_id>")
-    def wishlist_master(username, master_id):
+    @app.route("/wishlist/master/<int:master_id>")
+    def wishlist_master(master_id):
         from discogs_api import DiscogsClient
         from models import MasterRelease, WantlistItem, db
+
+        owner = app.config["OWNER_USERNAME"]
 
         master = MasterRelease.query.get_or_404(master_id)
 
         items = (
-            WantlistItem.query.filter_by(username=username)
+            WantlistItem.query.filter_by(username=owner)
             .join(WantlistItem.release)
             .filter_by(master_release_id=master_id)
             .order_by(WantlistItem.date_added.desc())
@@ -519,26 +477,26 @@ def _register_routes(app):
 
         return render_template(
             "wishlist_master.html",
-            username=username,
             master=master,
             items=items,
         )
 
-    @app.route("/wishlist/<username>/label/<label_name>")
-    def wishlist_label(username, label_name):
+    @app.route("/wishlist/label/<label_name>")
+    def wishlist_label(label_name):
         from collections import defaultdict
 
         from models import MasterRelease, Release, WantlistItem
 
+        owner = app.config["OWNER_USERNAME"]
+
         items = (
-            WantlistItem.query.filter_by(username=username)
+            WantlistItem.query.filter_by(username=owner)
             .join(WantlistItem.release)
             .filter(Release.label.contains(label_name))
             .order_by(WantlistItem.date_added.desc())
             .all()
         )
 
-        # Группировка по master_release_id
         groups = defaultdict(list)
         no_master = []
         for item in items:
@@ -559,7 +517,7 @@ def _register_routes(app):
                     "cover_url": first.cover_url,
                     "count": len(group_items),
                     "year": master.year if master else None,
-                    "url": url_for("wishlist_master", username=username, master_id=mid),
+                    "url": url_for("wishlist_master", master_id=mid),
                     "discogs_id": first.discogs_id,
                 }
             )
@@ -582,7 +540,7 @@ def _register_routes(app):
             "label_releases.html",
             label_name=label_name,
             items=releases,
-            back_url=url_for("wishlist", username=username),
+            back_url=url_for("wishlist"),
             back_text=_t(app, "back_to_list"),
         )
 
@@ -626,43 +584,40 @@ def _register_routes(app):
             back_text=_t(app, "playlist_back"),
         )
 
-    @app.route("/api/wishlist/<username>/colors")
-    def wishlist_colors(username):
+    @app.route("/api/wishlist/colors")
+    def wishlist_colors():
         """Фоновая загрузка обложек + анализ цветов для wantlist."""
         from image_analyzer import cache_covers, get_cached_cover_url, get_dominant_colors
         from models import CachedResult, WantlistItem, db
 
+        owner = app.config["OWNER_USERNAME"]
         force_refresh = request.args.get("refresh", "0") == "1"
 
-        # Проверяем кеш
         colors_cache = CachedResult.query.filter_by(
-            username=username, year=0, key="wishlist_colors"
+            username=owner, year=0, key="wishlist_colors"
         ).first()
         if colors_cache and not force_refresh:
             cached = json.loads(colors_cache.value)
             return jsonify(cached)
 
-        # Собираем URL обложек
-        items = WantlistItem.query.filter_by(username=username).all()
+        items = WantlistItem.query.filter_by(username=owner).all()
         cover_urls = [item.cover_url for item in items if item.cover_url]
 
         if not cover_urls:
             return jsonify({"colors": [], "covers": []})
 
-        # Кешируем обложки на диск и анализируем цвета
         cache_covers(cover_urls)
         dominant_colors = get_dominant_colors(cover_urls)
         local_covers = [get_cached_cover_url(url) for url in cover_urls]
 
         result = {"colors": dominant_colors, "covers": local_covers}
 
-        # Сохраняем в БД-кеш
         if colors_cache:
             colors_cache.value = json.dumps(result)
         else:
             db.session.add(
                 CachedResult(
-                    username=username, year=0, key="wishlist_colors", value=json.dumps(result)
+                    username=owner, year=0, key="wishlist_colors", value=json.dumps(result)
                 )
             )
         db.session.commit()

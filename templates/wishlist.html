@@ -1,50 +1,29 @@
 {% extends "base.html" %}
 
-{% block title %}Wishlist — {{ username }}{% endblock %}
+{% block title %}Wishlist — {{ owner }}{% endblock %}
 
 {% block fullwidth %}
 <div class="dark:bg-gradient-to-b dark:from-violet-950/20 dark:to-surface bg-gradient-to-b from-violet-50 to-white py-16">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
         <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 mb-3 font-medium">{{ _('wishlist_label') }}</p>
         <h1 class="text-4xl sm:text-5xl font-extrabold bg-gradient-to-r from-violet-500 to-cyan-500 bg-clip-text text-transparent mb-4">
-            {{ username }}
+            {{ owner }}
         </h1>
-        {% if loading %}
-        <div id="syncProgress" class="max-w-md mx-auto mt-8">
-            <div class="flex items-center gap-3 mb-3">
-                <svg class="w-5 h-5 dark:text-violet-400 text-violet-600 animate-spin" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-                </svg>
-                <p id="syncText" class="dark:text-slate-300 text-gray-600 text-sm font-medium">
-                    {{ _('sync_wishlist') }}
-                </p>
-            </div>
-            <div class="w-full dark:bg-white/10 bg-gray-200 rounded-full h-2 overflow-hidden"
-                 role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="syncBarWrap">
-                <div id="syncBar" class="h-full bg-gradient-to-r from-violet-500 to-cyan-500 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
-            </div>
-            <p id="syncCount" class="dark:text-slate-500 text-gray-400 text-xs mt-2"></p>
+        {% if total_count == 0 %}
+        <div id="sync-empty" class="mt-6">
+            <p class="dark:text-slate-400 text-gray-500">{{ _('sync_empty_hint') }}</p>
         </div>
         {% else %}
-        <p class="dark:text-slate-400 text-gray-500 text-lg mb-6">
+        <p class="dark:text-slate-400 text-gray-500 text-lg">
             {{ total_count }} {{ _('release_in_wishlist') if total_count == 1 else _('releases_in_wishlist') }}
         </p>
-        <a href="{{ url_for('wishlist', username=username, refresh=1) }}"
-           onclick="return confirm({{ _('refresh_confirm') | tojson }})"
-           class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium dark:text-amber-400 text-amber-600 dark:hover:text-amber-300 hover:text-amber-700 dark:bg-amber-500/10 bg-amber-50 border dark:border-amber-500/20 border-amber-200 hover:dark:border-amber-500/40 hover:border-amber-300 transition-all duration-200">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-            </svg>
-            {{ _('btn_refresh') }}
-        </a>
         {% endif %}
     </div>
 </div>
 {% endblock %}
 
 {% block content %}
-{% if not loading %}
+{% if total_count %}
 <!-- Поиск и сортировка -->
 <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mb-8">
     <div class="relative flex-1">
@@ -115,7 +94,7 @@
                 </button>
                 <div class="carousel-dots absolute bottom-1.5 left-1/2 -translate-x-1/2 flex gap-1 z-10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
             </div>
-            <a href="{{ url_for('wishlist_master', username=username, master_id=group.master_id) }}" class="block p-3">
+            <a href="{{ url_for('wishlist_master', master_id=group.master_id) }}" class="block p-3">
                 <h3 class="font-semibold dark:text-white text-gray-900 text-sm truncate">{{ group.title }}</h3>
                 <p class="text-xs dark:text-slate-400 text-gray-500 truncate mt-0.5">{{ group.artist }}</p>
                 <div class="flex items-center justify-between mt-2">
@@ -185,48 +164,8 @@
 <script>
 {% include '_carousel.js' %}
 
-{% if loading %}
-// Polling прогресса синхронизации
-(function() {
-    const bar = document.getElementById('syncBar');
-    const text = document.getElementById('syncText');
-    const count = document.getElementById('syncCount');
-
-    const poll = setInterval(() => {
-        fetch('/api/wishlist/{{ username }}/sync-status')
-            .then(r => r.json())
-            .then(data => {
-                if (data.status === 'syncing') {
-                    if (data.total > 0) {
-                        const pct = Math.round(data.current / data.total * 100);
-                        bar.style.width = pct + '%';
-                        document.getElementById('syncBarWrap').setAttribute('aria-valuenow', pct);
-                        text.textContent = `{{ _('sync_progress') }} ${data.current} / ${data.total}`;
-                        count.textContent = `${pct}%`;
-                    } else {
-                        text.textContent = '{{ _("sync_loading") }}';
-                    }
-                } else if (data.status === 'done') {
-                    clearInterval(poll);
-                    bar.style.width = '100%';
-                    text.textContent = '{{ _("sync_done") }}';
-                    setTimeout(() => {
-                        window.location.href = '/wishlist/{{ username }}';
-                    }, 500);
-                } else if (data.status === 'error') {
-                    clearInterval(poll);
-                    text.textContent = data.message || '{{ _("sync_error") }}';
-                    bar.classList.remove('from-violet-500', 'to-cyan-500');
-                    bar.classList.add('bg-red-500');
-                    bar.style.width = '100%';
-                }
-            })
-            .catch(() => {});
-    }, 2000);
-})();
-{% else %}
 // Фоновая загрузка цветов
-fetch('/api/wishlist/{{ username }}/colors')
+fetch('/api/wishlist/colors')
     .then(r => r.json())
     .then(data => {
         if (data.colors && data.colors.length > 0) {
@@ -250,7 +189,6 @@ fetch('/api/wishlist/{{ username }}/colors')
         }
     })
     .catch(() => {});
-{% endif %}
 
 // Поиск
 const searchInput = document.getElementById('searchInput');
@@ -261,7 +199,6 @@ if (searchInput) {
             const match = !q || card.dataset.title.includes(q) || card.dataset.artist.includes(q);
             card.style.display = match ? '' : 'none';
         });
-        // Скрываем пустые секции
         document.querySelectorAll('#content-sections > section').forEach(sec => {
             const visible = sec.querySelectorAll('.wl-card:not([style*="display: none"])');
             sec.style.display = visible.length ? '' : 'none';
@@ -280,7 +217,6 @@ function sortCards(field) {
         currentSort = field;
         sortAsc = true;
     }
-    // Обновляем стили кнопок
     document.querySelectorAll('.sort-btn').forEach(btn => {
         const active = btn.dataset.sort === field;
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -296,11 +232,9 @@ function sortCards(field) {
         btn.classList.toggle('text-gray-500', !active);
         btn.classList.toggle('dark:border-white/10', !active);
         btn.classList.toggle('border-gray-200', !active);
-        // Стрелка направления — в отдельном span, не ломает i18n
         const arrow = btn.querySelector('.sort-arrow');
         if (arrow) arrow.textContent = active ? (sortAsc ? ' ↑' : ' ↓') : '';
     });
-    // Сортируем карточки внутри каждого grid
     document.querySelectorAll('#content-sections .grid').forEach(grid => {
         const cards = [...grid.querySelectorAll('.wl-card')];
         cards.sort((a, b) => {
