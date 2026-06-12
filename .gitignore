@@ -4,6 +4,7 @@ __pycache__/
 *.so
 .Python
 venv/
+.venv/
 env/
 *.db
 *.db-shm
@@ -20,3 +21,8 @@ instance/
 htmlcov/
 static/cache/
 renders/
+docs/
+.claude
+# внутренние planning-доки — не публикуем
+plan.md
+discogs_year_review_prompt.md

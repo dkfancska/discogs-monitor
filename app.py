@@ -136,7 +136,7 @@ def create_app(config_class=Config):
     _register_routes(app)
     _register_error_handlers(app)
 
-    if not app.config.get("TESTING"):
+    if not app.config.get("TESTING") and os.environ.get("DISABLE_HUEY_WORKER") != "1":
         _start_huey_worker()
 
     logger.info("Приложение запущено")
@@ -214,6 +214,10 @@ def _register_cli(app):
 
 def _register_routes(app):
     """Регистрация маршрутов приложения."""
+
+    @app.route("/health")
+    def health():
+        return jsonify({"status": "ok"})
 
     @app.route("/set-lang/<lang>")
     def set_lang(lang):

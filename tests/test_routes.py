@@ -3,6 +3,12 @@
 from tests.conftest import seed_release, seed_wantlist  # noqa: F401
 
 
+def test_health(client):
+    resp = client.get("/health")
+    assert resp.status_code == 200
+    assert resp.get_json() == {"status": "ok"}
+
+
 def test_owner_in_config(app):
     assert app.config["OWNER_USERNAME"] == "testowner"
 
@@ -114,6 +120,14 @@ def test_navbar_has_tabs(client):
     assert "/wishlist" in body
     assert "/playlists" in body
     assert 'id="navSyncBtn"' in body
+
+
+def test_wsgi_exposes_app(monkeypatch):
+    monkeypatch.setenv("DISABLE_HUEY_WORKER", "1")
+    import wsgi
+
+    assert wsgi.app is not None
+    assert hasattr(wsgi.app, "wsgi_app")
 
 
 def test_wishlist_groups_by_master(client, app):

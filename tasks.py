@@ -2,12 +2,13 @@
 
 import json
 import logging
+import os
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from huey import SqliteHuey
 
-huey = SqliteHuey(filename="huey.db")
+huey = SqliteHuey(filename=os.environ.get("HUEY_DB", "huey.db"))
 
 logger = logging.getLogger(__name__)
 
