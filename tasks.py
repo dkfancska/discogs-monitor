@@ -123,3 +123,13 @@ def search_vinyl_for_playlist(playlist_id: int):
     except Exception:
         logger.exception("Ошибка поиска винилов для плейлиста %d", playlist_id)
         _update_progress(app, playlist_id, "error", 0, 0)
+
+
+@huey.task()
+def trigger_full_sync():
+    """Ручной запуск полного синка из веб-кнопки (та же логика, что у cron)."""
+    from app import create_app
+    from sync_service import run_full_sync
+
+    app = create_app()
+    run_full_sync(app)

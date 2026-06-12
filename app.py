@@ -960,6 +960,19 @@ def _register_routes(app):
             return jsonify(json.loads(rec.value))
         return jsonify({"status": "idle"})
 
+    @app.route("/api/sync", methods=["POST"])
+    def sync_start():
+        from tasks import trigger_full_sync
+
+        trigger_full_sync()
+        return jsonify({"status": "started"})
+
+    @app.route("/api/sync/status")
+    def sync_status():
+        from sync_service import get_status
+
+        return jsonify(get_status())
+
     @app.route("/compare/<username>")
     def compare(username):
         from models import UserRelease
