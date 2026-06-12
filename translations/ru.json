@@ -204,5 +204,21 @@
     "label_releases_title": "Релизы лейбла",
     "label_releases_count": "релизов",
 
-    "lang_switch": "EN"
+    "lang_switch": "EN",
+
+    "nav_home": "Главная",
+    "nav_years": "Итоги года",
+    "stat_records": "Пластинок",
+    "stat_artists": "Артистов",
+    "stat_genres": "Жанров",
+    "showcase_subtitle": "Моя коллекция винила",
+    "years_title": "Итоги по годам",
+    "years_all_time": "Всё время",
+    "records_word": "пластинок",
+    "sync_now": "Обновить сейчас",
+    "sync_synced_ago": "обновлено",
+    "sync_running": "Синхронизация…",
+    "sync_empty_title": "Данные ещё не синхронизированы",
+    "sync_empty_hint": "Запустите синхронизацию, чтобы загрузить коллекцию.",
+    "empty_no_releases": "Нет релизов для отображения"
 }
