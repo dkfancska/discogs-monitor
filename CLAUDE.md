@@ -57,7 +57,7 @@ huey_consumer tasks.huey            # ручной запуск воркера (
 ### Spotify API (`spotify_api.py`)
 - Client Credentials Flow с автообновлением токена (нет user auth).
 - `sync_playlist(url)` парсит плейлист → группирует треки по альбомам → создаёт `MasterRelease` (по `spotify_album_id`) + `PlaylistMaster`.
-- Credentials захардкожены в `config.py` (см. ниже).
+- Credentials читаются из env через `config.py` (`SPOTIFY_CLIENT_ID`/`SPOTIFY_CLIENT_SECRET`).
 
 ### Фоновый поиск винилов (`tasks.py`)
 - Запуск через POST `/api/playlists/<id>/search-vinyl` → ставит huey-таску `search_vinyl_for_playlist`.
