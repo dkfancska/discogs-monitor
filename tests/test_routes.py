@@ -3,6 +3,12 @@
 from tests.conftest import seed_release, seed_wantlist  # noqa: F401
 
 
+def test_health(client):
+    resp = client.get("/health")
+    assert resp.status_code == 200
+    assert resp.get_json() == {"status": "ok"}
+
+
 def test_owner_in_config(app):
     assert app.config["OWNER_USERNAME"] == "testowner"
 

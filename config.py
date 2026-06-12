@@ -45,9 +45,9 @@ class Config:
     SPOTIFY_CLIENT_ID = os.environ.get("SPOTIFY_CLIENT_ID", "")
     SPOTIFY_CLIENT_SECRET = os.environ.get("SPOTIFY_CLIENT_SECRET", "")
 
-    # Владелец витрины — единственный пользователь Discogs.
-    # Подставь свой Discogs-handle вместо CHANGE_ME.
-    OWNER_USERNAME = "pgolod"
+    # Владелец витрины — единственный пользователь Discogs (Discogs-handle).
+    # Задаётся через переменную окружения OWNER_USERNAME (см. .env.example).
+    OWNER_USERNAME = os.environ.get("OWNER_USERNAME", "")
 
     # Кеширование
     CACHE_TIMEOUT = 3600  # 1 час в секундах
