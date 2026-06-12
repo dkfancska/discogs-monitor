@@ -228,128 +228,36 @@ def _register_routes(app):
     def index():
         return render_template("index.html")
 
-    @app.route("/stats/<username>/<int:year>")
-    def stats(username, year):
-        from discogs_api import fetch_prices, sync_collection
-        from image_analyzer import cache_covers, get_cached_cover_url, get_dominant_colors
-        from models import CachedResult, UserRelease, db
+    @app.route("/year/<int:year>")
+    def year_stats(year):
+        from image_analyzer import get_cached_cover_url
+        from models import CachedResult, UserRelease
         from stats_calculator import StatsCalculator
 
-        # Проверяем параметр принудительного обновления
-        force_refresh = request.args.get("refresh", "0") == "1"
-        # Синхронизируем коллекцию
-        try:
-            result = sync_collection(username, force_refresh=force_refresh)
-        except Exception:
-            logger.exception("Ошибка при синхронизации коллекции %s", username)
-            flash(_t(app, "flash_error_loading"), "error")
-            return redirect(url_for("index"))
+        owner = app.config["OWNER_USERNAME"]
 
-        if result is None:
-            flash(f"{_t(app, 'flash_no_collection')} {username}", "error")
-            return redirect(url_for("index"))
-
-        # Получаем релизы: year=0 — за всё время, иначе за конкретный год
-        query = UserRelease.query.filter_by(username=username)
+        query = UserRelease.query.filter_by(username=owner)
         if year != 0:
             query = query.filter_by(year_added=year)
         releases = query.order_by(UserRelease.date_added).all()
 
         if not releases:
-            label = (
-                _t(app, "flash_no_data_all_time")
-                if year == 0
-                else f"{_t(app, 'flash_no_data_for_year').replace('{year}', str(year))}"
-            )
-            flash(
-                f"{_t(app, 'flash_no_data_for_period')} {label} {_t(app, 'flash_no_data_for_user')} {username}",
-                "warning",
-            )
             return redirect(url_for("index"))
 
-        # Подгружаем цены — только если ещё не пытались для этого юзера/года
-        prices_cached = CachedResult.query.filter_by(
-            username=username, year=year, key="prices_fetched"
-        ).first()
-        if not prices_cached:
-            try:
-                fetch_prices(releases, limit=50)
-                db.session.add(
-                    CachedResult(username=username, year=year, key="prices_fetched", value="1")
-                )
-                db.session.commit()
-            except Exception:
-                db.session.rollback()
-                logger.debug("Не удалось загрузить цены")
-
-        # Загружаем страны — country нет в basic_information коллекции, нужен /releases/{id}
-        countries_cached = CachedResult.query.filter_by(
-            username=username, year=0, key="countries_fetched"
-        ).first()
-        if not countries_cached or force_refresh:
-            try:
-                from discogs_api import sync_countries
-
-                all_ur = UserRelease.query.filter_by(username=username).all()
-                sync_countries(all_ur)
-                # Помечаем как выполненное только если у всех заполнено
-                if not any(not ur.release.country for ur in all_ur):
-                    if countries_cached:
-                        countries_cached.value = "1"
-                    else:
-                        db.session.add(
-                            CachedResult(
-                                username=username, year=0, key="countries_fetched", value="1"
-                            )
-                        )
-                    db.session.commit()
-            except Exception:
-                db.session.rollback()
-                logger.debug("Не удалось загрузить страны")
-
-        # Вычисляем статистику
         calc = StatsCalculator(releases)
         all_stats = calc.get_all_stats()
 
-        # Анализ цветов — кешируем результат в БД
-        dominant_colors = []
         colors_cache = CachedResult.query.filter_by(
-            username=username, year=year, key="dominant_colors"
+            username=owner, year=year, key="dominant_colors"
         ).first()
-        if colors_cache and not force_refresh:
-            dominant_colors = json.loads(colors_cache.value)
-        else:
-            try:
-                cover_list = calc.cover_urls()
-                if cover_list:
-                    # Кешируем обложки на диск
-                    cache_covers(cover_list)
-                    dominant_colors = get_dominant_colors(cover_list)
-                    # Сохраняем результат в БД
-                    if colors_cache:
-                        colors_cache.value = json.dumps(dominant_colors)
-                    else:
-                        db.session.add(
-                            CachedResult(
-                                username=username,
-                                year=year,
-                                key="dominant_colors",
-                                value=json.dumps(dominant_colors),
-                            )
-                        )
-                    db.session.commit()
-            except Exception:
-                db.session.rollback()
-                logger.debug("Не удалось проанализировать цвета обложек")
+        dominant_colors = json.loads(colors_cache.value) if colors_cache else []
 
-        # Локальные URL обложек (из кеша на диске)
         cover_urls = [get_cached_cover_url(url) for url in calc.cover_urls()]
 
-        # Список годов, за которые есть данные (для навигации)
         available_years = sorted(
             {
                 r.year_added
-                for r in UserRelease.query.filter_by(username=username)
+                for r in UserRelease.query.filter_by(username=owner)
                 .with_entities(UserRelease.year_added)
                 .distinct()
             },
@@ -358,7 +266,6 @@ def _register_routes(app):
 
         return render_template(
             "stats.html",
-            username=username,
             year=year,
             stats=all_stats,
             heatmap_data=json.dumps(calc.heatmap_data()),
@@ -366,11 +273,6 @@ def _register_routes(app):
             dominant_colors=dominant_colors,
             available_years=available_years,
         )
-
-    @app.route("/refresh/<username>/<int:year>")
-    def refresh(username, year):
-        """Принудительное обновление кеша."""
-        return redirect(url_for("stats", username=username, year=year, refresh="1"))
 
     @app.route("/wishlist/<username>")
     def wishlist(username):

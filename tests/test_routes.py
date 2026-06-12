@@ -27,3 +27,24 @@ def test_sync_start_enqueues(client):
     assert resp.status_code == 200
     assert resp.get_json()["status"] == "started"
     assert mock_task.called
+
+
+def test_year_stats_renders(client, app):
+    with app.app_context():
+        seed_release(discogs_id=1, year_added=2024, artist="A")
+        seed_release(discogs_id=2, year_added=2024, artist="B")
+    resp = client.get("/year/2024")
+    assert resp.status_code == 200
+
+
+def test_year_stats_all_time(client, app):
+    with app.app_context():
+        seed_release(discogs_id=1, year_added=2023)
+        seed_release(discogs_id=2, year_added=2024)
+    resp = client.get("/year/0")
+    assert resp.status_code == 200
+
+
+def test_year_stats_empty_redirects(client):
+    resp = client.get("/year/1999")
+    assert resp.status_code in (302, 303)
