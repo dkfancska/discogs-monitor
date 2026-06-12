@@ -17,6 +17,7 @@ Flask-приложение для анализа музыкальной колл
 
 ## Stack
 - Python 3.11+, Flask 3.1, Flask-SQLAlchemy 3.1, Flask-Migrate 4.1, SQLite
+- Зависимости: uv + pyproject.toml + uv.lock (venv в `.venv/`)
 - Huey 2.5 (SqliteHuey) — фоновые задачи (поиск винилов для плейлистов)
 - pandas, Pillow, wordcloud, requests
 - Frontend: Tailwind CDN (не Bootstrap), Chart.js v4.4.7, AOS v2.3.4, Google Fonts (Inter)
@@ -25,15 +26,15 @@ Flask-приложение для анализа музыкальной колл
 
 ## Commands
 ```bash
-python app.py                       # запуск (debug, port 5009; автозапуск huey-воркера)
-pytest tests/                       # тесты
-pytest tests/test_stats.py::test_X  # один тест
-ruff check . && ruff format .       # линт + форматирование
-flask db migrate -m "описание"      # новая миграция
-flask db upgrade                    # применить миграции
-flask db current                    # текущая версия
-huey_consumer tasks.huey            # ручной запуск воркера (обычно стартует из app.py)
-flask sync-all                      # последовательный синк коллекции/wantlist/цен/стран/обложек (cron + ручная кнопка)
+uv sync                             # установка зависимостей (.venv)
+uv run python app.py                # запуск (debug, port 5009; автозапуск huey-воркера)
+uv run pytest tests/                # тесты
+uv run pytest tests/test_stats.py::test_X  # один тест
+uv run ruff check . && uv run ruff format .   # линт + формат
+uv run flask db migrate -m "описание"   # новая миграция
+uv run flask db upgrade             # применить миграции
+flask sync-all                      # последовательный синк коллекции/wantlist/цен/стран/обложек (cron + кнопка)
+huey_consumer tasks.huey            # ручной запуск воркера (обычно из app.py / отдельный сервис в Docker)
 ```
 
 ## Архитектура (нетривиальные моменты)
@@ -92,7 +93,7 @@ flask sync-all                      # последовательный синк 
 
 Пример crontab:
 ```
-0 3,15 * * * cd /path/to/DiscogsWrapper && /path/to/venv/bin/flask sync-all >> sync.log 2>&1
+0 3,15 * * * cd /path/to/DiscogsWrapper && uv run flask sync-all >> sync.log 2>&1
 ```
 
 ### Spotify playlist → vinyl
