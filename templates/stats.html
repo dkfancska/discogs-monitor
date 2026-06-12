@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 
-{% block title %}{{ username }} — {{ _('all_collection') if year == 0 else year }}{% endblock %}
+{% block title %}{{ owner }} — {{ _('all_collection') if year == 0 else year }}{% endblock %}
 
 {% block fullwidth %}
 <!-- Hero -->
 <div class="hero-gradient min-h-[70vh] flex flex-col items-center justify-center text-center px-4" data-aos="fade-down">
     <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 font-medium mb-6">
-        {{ username }}'s {{ _('users_year_in_music') }}
+        {{ owner }}'s {{ _('users_year_in_music') }}
     </p>
     <h1 class="text-[8rem] sm:text-[10rem] font-extrabold dark:text-white text-gray-900 leading-none">
         {{ 'ALL' if year == 0 else year }}
@@ -21,7 +21,7 @@
 <!-- Navigation -->
 <div class="flex flex-wrap items-center justify-center gap-2 mb-16 -mt-4" data-aos="fade-up">
     {% if available_years %}
-    <a href="{{ url_for('stats', username=username, year=0) }}"
+    <a href="{{ url_for('year_stats', year=0) }}"
        class="px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-200
        {% if year == 0 %}
            dark:bg-white/15 bg-gray-900 dark:text-white text-white
@@ -31,7 +31,7 @@
         {{ _('all_time') }}
     </a>
     {% for y in available_years %}
-    <a href="{{ url_for('stats', username=username, year=y) }}"
+    <a href="{{ url_for('year_stats', year=y) }}"
        class="px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-200
        {% if y == year %}
            dark:bg-white/15 bg-gray-900 dark:text-white text-white
@@ -45,15 +45,11 @@
     <span class="dark:text-slate-700 text-gray-200 mx-1">|</span>
     {% endif %}
 
-    <a href="{{ url_for('refresh', username=username, year=year) }}"
-       onclick="return confirm({{ _('refresh_confirm') | tojson }})"
-       class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium dark:text-amber-400 text-amber-600 dark:hover:text-amber-300 hover:text-amber-700 dark:bg-amber-500/10 bg-amber-50 border dark:border-amber-500/20 border-amber-200 hover:dark:border-amber-500/40 hover:border-amber-300 transition-all duration-200">
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-        </svg>
-        {{ _('btn_refresh') }}
-    </a>
-    <a href="{{ url_for('compare', username=username) }}"
+    <button type="button" onclick="navSync()"
+            class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium dark:text-amber-400 text-amber-600 dark:bg-amber-500/10 bg-amber-50 border dark:border-amber-500/20 border-amber-200 transition-all duration-200">
+        {{ _('sync_now') }}
+    </button>
+    <a href="{{ url_for('compare') }}"
        class="px-4 py-1.5 rounded-full text-sm font-medium dark:text-cyan-400 text-cyan-600 dark:hover:text-cyan-300 hover:text-cyan-700 transition-all duration-200">
         {{ _('btn_compare_years') }}
     </a>

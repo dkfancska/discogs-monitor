@@ -8,7 +8,7 @@
         <p class="text-xs uppercase tracking-[0.3em] dark:text-slate-500 text-gray-400 mb-3 font-medium">{{ _('release_variants') }}</p>
         <h1 class="text-3xl sm:text-4xl font-extrabold dark:text-white text-gray-900 mb-2">{{ master.title }}</h1>
         <p class="text-lg dark:text-slate-400 text-gray-500">{{ master.artist }}{% if master.year %} &middot; {{ master.year }}{% endif %}</p>
-        <a href="{{ url_for('wishlist', username=username) }}"
+        <a href="{{ url_for('wishlist') }}"
            class="inline-flex items-center gap-2 mt-6 text-sm dark:text-violet-400 text-violet-600 hover:underline">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
@@ -62,7 +62,7 @@
                     <span class="dark:text-slate-500 text-gray-400 shrink-0">{{ _('label_label') }}</span>
                     <span class="text-right">
                         {% for lbl in item.label.split(', ') %}
-                        <a href="{{ url_for('wishlist_label', username=username, label_name=lbl.strip()) }}"
+                        <a href="{{ url_for('wishlist_label', label_name=lbl.strip()) }}"
                            class="dark:text-violet-400 text-violet-600 hover:underline">{{ lbl.strip() }}</a>{% if not loop.last %}, {% endif %}
                         {% endfor %}
                     </span>

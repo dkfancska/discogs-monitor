@@ -204,5 +204,21 @@
     "label_releases_title": "Label releases",
     "label_releases_count": "releases",
 
-    "lang_switch": "RU"
+    "lang_switch": "RU",
+
+    "nav_home": "Home",
+    "nav_years": "Year in review",
+    "stat_records": "Records",
+    "stat_artists": "Artists",
+    "stat_genres": "Genres",
+    "showcase_subtitle": "My vinyl collection",
+    "years_title": "Year in review",
+    "years_all_time": "All time",
+    "records_word": "records",
+    "sync_now": "Refresh now",
+    "sync_synced_ago": "updated",
+    "sync_running": "Syncing…",
+    "sync_empty_title": "Data not synced yet",
+    "sync_empty_hint": "Run a sync to load your collection.",
+    "empty_no_releases": "No releases to show"
 }

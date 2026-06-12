@@ -4,7 +4,6 @@ import logging
 import os
 import subprocess
 import sys
-import threading
 
 from flask import (
     Flask,
@@ -111,7 +110,18 @@ def create_app(config_class=Config):
             logger.warning("Missing i18n key '%s' (no fallback)", key)
             return key
 
-        return {"_": _, "current_lang": lang, "current_year": _dt.now().year}
+        try:
+            _ls = _get_last_synced_human()
+        except Exception:
+            logger.debug("Не удалось получить last_synced", exc_info=True)
+            _ls = None
+        return {
+            "_": _,
+            "current_lang": lang,
+            "current_year": _dt.now().year,
+            "owner": app.config.get("OWNER_USERNAME", ""),
+            "last_synced": _ls,
+        }
 
     # Инициализация БД
     from flask_migrate import Migrate
@@ -122,10 +132,12 @@ def create_app(config_class=Config):
     Migrate(app, db)
 
     # Регистрация маршрутов и обработчиков ошибок
+    _register_cli(app)
     _register_routes(app)
     _register_error_handlers(app)
 
-    _start_huey_worker()
+    if not app.config.get("TESTING"):
+        _start_huey_worker()
 
     logger.info("Приложение запущено")
     return app
@@ -160,6 +172,46 @@ def _t(app, key):
     return app.translations[lang].get(key, key)
 
 
+def _get_last_synced_human():
+    """Человекочитаемое 'N назад' из CachedResult(__sync__/last_synced) или None."""
+    from datetime import datetime, timezone
+
+    from models import CachedResult
+
+    rec = CachedResult.query.filter_by(username="__sync__", year=0, key="last_synced").first()
+    if not rec:
+        return None
+    try:
+        ts = datetime.fromisoformat(rec.value)
+    except ValueError:
+        return None
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    delta = datetime.now(timezone.utc) - ts
+    mins = int(delta.total_seconds() // 60)
+    if mins < 1:
+        return "только что"
+    if mins < 60:
+        return f"{mins} мин назад"
+    hours = mins // 60
+    if hours < 24:
+        return f"{hours} ч назад"
+    return f"{hours // 24} дн назад"
+
+
+def _register_cli(app):
+    """CLI-команды приложения."""
+
+    @app.cli.command("sync-all")
+    def sync_all():
+        """Полный последовательный синк данных владельца (для cron)."""
+        from sync_service import run_full_sync
+
+        logger.info("Запуск flask sync-all для %s", app.config.get("OWNER_USERNAME"))
+        run_full_sync(app)
+        logger.info("flask sync-all завершён")
+
+
 def _register_routes(app):
     """Регистрация маршрутов приложения."""
 
@@ -173,130 +225,95 @@ def _register_routes(app):
 
     @app.route("/")
     def index():
-        return render_template("index.html")
+        from image_analyzer import get_cached_cover_url
+        from models import UserRelease
 
-    @app.route("/stats/<username>/<int:year>")
-    def stats(username, year):
-        from discogs_api import fetch_prices, sync_collection
-        from image_analyzer import cache_covers, get_cached_cover_url, get_dominant_colors
-        from models import CachedResult, UserRelease, db
+        owner = app.config["OWNER_USERNAME"]
+        releases = (
+            UserRelease.query.filter_by(username=owner)
+            .order_by(UserRelease.date_added.desc())
+            .all()
+        )
+
+        records = len(releases)
+        artists = len({r.artist for r in releases if r.artist})
+        genre_set = set()
+        for r in releases:
+            try:
+                genre_set.update(json.loads(r.genres) if r.genres else [])
+            except (json.JSONDecodeError, TypeError):
+                pass
+        genres = len(genre_set)
+
+        covers = [
+            {
+                "discogs_id": r.discogs_id,
+                "title": r.title,
+                "artist": r.artist,
+                "cover_url": get_cached_cover_url(r.cover_url),
+            }
+            for r in releases
+            if r.cover_url
+        ]
+
+        return render_template(
+            "index.html",
+            records=records,
+            artists=artists,
+            genres=genres,
+            covers=covers,
+        )
+
+    @app.route("/years")
+    def years():
+        from image_analyzer import get_cached_cover_url
+        from models import UserRelease
+
+        owner = app.config["OWNER_USERNAME"]
+        releases = UserRelease.query.filter_by(username=owner).all()
+
+        by_year = {}
+        for r in releases:
+            by_year.setdefault(r.year_added, []).append(r)
+
+        year_cards = []
+        for y in sorted(by_year, reverse=True):
+            group = by_year[y]
+            previews = [get_cached_cover_url(r.cover_url) for r in group if r.cover_url][:4]
+            year_cards.append({"year": y, "count": len(group), "previews": previews})
+
+        return render_template("years.html", year_cards=year_cards, total=len(releases))
+
+    @app.route("/year/<int:year>")
+    def year_stats(year):
+        from image_analyzer import get_cached_cover_url
+        from models import CachedResult, UserRelease
         from stats_calculator import StatsCalculator
 
-        # Проверяем параметр принудительного обновления
-        force_refresh = request.args.get("refresh", "0") == "1"
-        # Синхронизируем коллекцию
-        try:
-            result = sync_collection(username, force_refresh=force_refresh)
-        except Exception:
-            logger.exception("Ошибка при синхронизации коллекции %s", username)
-            flash(_t(app, "flash_error_loading"), "error")
-            return redirect(url_for("index"))
+        owner = app.config["OWNER_USERNAME"]
 
-        if result is None:
-            flash(f"{_t(app, 'flash_no_collection')} {username}", "error")
-            return redirect(url_for("index"))
-
-        # Получаем релизы: year=0 — за всё время, иначе за конкретный год
-        query = UserRelease.query.filter_by(username=username)
+        query = UserRelease.query.filter_by(username=owner)
         if year != 0:
             query = query.filter_by(year_added=year)
         releases = query.order_by(UserRelease.date_added).all()
 
         if not releases:
-            label = (
-                _t(app, "flash_no_data_all_time")
-                if year == 0
-                else f"{_t(app, 'flash_no_data_for_year').replace('{year}', str(year))}"
-            )
-            flash(
-                f"{_t(app, 'flash_no_data_for_period')} {label} {_t(app, 'flash_no_data_for_user')} {username}",
-                "warning",
-            )
             return redirect(url_for("index"))
 
-        # Подгружаем цены — только если ещё не пытались для этого юзера/года
-        prices_cached = CachedResult.query.filter_by(
-            username=username, year=year, key="prices_fetched"
-        ).first()
-        if not prices_cached:
-            try:
-                fetch_prices(releases, limit=50)
-                db.session.add(
-                    CachedResult(username=username, year=year, key="prices_fetched", value="1")
-                )
-                db.session.commit()
-            except Exception:
-                db.session.rollback()
-                logger.debug("Не удалось загрузить цены")
-
-        # Загружаем страны — country нет в basic_information коллекции, нужен /releases/{id}
-        countries_cached = CachedResult.query.filter_by(
-            username=username, year=0, key="countries_fetched"
-        ).first()
-        if not countries_cached or force_refresh:
-            try:
-                from discogs_api import sync_countries
-
-                all_ur = UserRelease.query.filter_by(username=username).all()
-                sync_countries(all_ur)
-                # Помечаем как выполненное только если у всех заполнено
-                if not any(not ur.release.country for ur in all_ur):
-                    if countries_cached:
-                        countries_cached.value = "1"
-                    else:
-                        db.session.add(
-                            CachedResult(
-                                username=username, year=0, key="countries_fetched", value="1"
-                            )
-                        )
-                    db.session.commit()
-            except Exception:
-                db.session.rollback()
-                logger.debug("Не удалось загрузить страны")
-
-        # Вычисляем статистику
         calc = StatsCalculator(releases)
         all_stats = calc.get_all_stats()
 
-        # Анализ цветов — кешируем результат в БД
-        dominant_colors = []
         colors_cache = CachedResult.query.filter_by(
-            username=username, year=year, key="dominant_colors"
+            username=owner, year=year, key="dominant_colors"
         ).first()
-        if colors_cache and not force_refresh:
-            dominant_colors = json.loads(colors_cache.value)
-        else:
-            try:
-                cover_list = calc.cover_urls()
-                if cover_list:
-                    # Кешируем обложки на диск
-                    cache_covers(cover_list)
-                    dominant_colors = get_dominant_colors(cover_list)
-                    # Сохраняем результат в БД
-                    if colors_cache:
-                        colors_cache.value = json.dumps(dominant_colors)
-                    else:
-                        db.session.add(
-                            CachedResult(
-                                username=username,
-                                year=year,
-                                key="dominant_colors",
-                                value=json.dumps(dominant_colors),
-                            )
-                        )
-                    db.session.commit()
-            except Exception:
-                db.session.rollback()
-                logger.debug("Не удалось проанализировать цвета обложек")
+        dominant_colors = json.loads(colors_cache.value) if colors_cache else []
 
-        # Локальные URL обложек (из кеша на диске)
         cover_urls = [get_cached_cover_url(url) for url in calc.cover_urls()]
 
-        # Список годов, за которые есть данные (для навигации)
         available_years = sorted(
             {
                 r.year_added
-                for r in UserRelease.query.filter_by(username=username)
+                for r in UserRelease.query.filter_by(username=owner)
                 .with_entities(UserRelease.year_added)
                 .distinct()
             },
@@ -305,7 +322,6 @@ def _register_routes(app):
 
         return render_template(
             "stats.html",
-            username=username,
             year=year,
             stats=all_stats,
             heatmap_data=json.dumps(calc.heatmap_data()),
@@ -314,65 +330,23 @@ def _register_routes(app):
             available_years=available_years,
         )
 
-    @app.route("/refresh/<username>/<int:year>")
-    def refresh(username, year):
-        """Принудительное обновление кеша."""
-        return redirect(url_for("stats", username=username, year=year, refresh="1"))
-
-    @app.route("/wishlist/<username>")
-    def wishlist(username):
+    @app.route("/wishlist")
+    def wishlist():
         from collections import defaultdict
 
-        from discogs_api import get_sync_progress, sync_wantlist
         from models import MasterRelease, WantlistItem
 
-        force_refresh = request.args.get("refresh", "0") == "1"
+        owner = app.config["OWNER_USERNAME"]
 
-        has_cache = WantlistItem.query.filter_by(username=username).count() > 0
-
-        # Если нет кеша или force_refresh — запускаем фоновую синхронизацию
-        if not has_cache or force_refresh:
-            progress = get_sync_progress(username)
-            already_running = progress.get("status") == "syncing"
-
-            if not already_running:
-
-                def _bg_sync():
-                    with app.app_context():
-                        try:
-                            sync_wantlist(username, force_refresh=force_refresh)
-                        except Exception:
-                            from discogs_api import _sync_progress
-
-                            _sync_progress[username] = {
-                                "status": "error",
-                                "message": _t(app, "sync_error"),
-                            }
-                            logger.exception("Ошибка фоновой синхронизации wantlist %s", username)
-
-                threading.Thread(target=_bg_sync, daemon=True).start()
-
-            return render_template(
-                "wishlist.html",
-                username=username,
-                master_groups=[],
-                no_master=[],
-                total_count=0,
-                loading=True,
-            )
-
-        # Есть кеш — показываем данные
         items = (
-            WantlistItem.query.filter_by(username=username)
+            WantlistItem.query.filter_by(username=owner)
             .order_by(WantlistItem.date_added.desc())
             .all()
         )
 
         if not items:
-            flash(f"{_t(app, 'flash_wantlist_empty')} {username}", "warning")
-            return redirect(url_for("index"))
+            return render_template("wishlist.html", master_groups=[], no_master=[], total_count=0)
 
-        # Группировка по master_release_id
         groups = defaultdict(list)
         no_master = []
         for item in items:
@@ -402,27 +376,21 @@ def _register_routes(app):
 
         return render_template(
             "wishlist.html",
-            username=username,
             master_groups=master_groups,
             no_master=no_master,
             total_count=len(items),
-            loading=False,
         )
 
-    @app.route("/api/wishlist/<username>/sync-status")
-    def wishlist_sync_status(username):
-        from discogs_api import get_sync_progress
-
-        return jsonify(get_sync_progress(username))
-
-    @app.route("/api/wishlist/<username>/data")
-    def wishlist_data(username):
+    @app.route("/api/wishlist/data")
+    def wishlist_data():
         from collections import defaultdict
 
         from models import MasterRelease, WantlistItem
 
+        owner = app.config["OWNER_USERNAME"]
+
         items = (
-            WantlistItem.query.filter_by(username=username)
+            WantlistItem.query.filter_by(username=owner)
             .order_by(WantlistItem.date_added.desc())
             .all()
         )
@@ -443,6 +411,7 @@ def _register_routes(app):
             master_groups.append(
                 {
                     "master_id": mid,
+                    "discogs_id": first.discogs_id,
                     "title": master.title if master else first.title,
                     "artist": master.artist if master else first.artist,
                     "cover_url": first.cover_url,
@@ -472,15 +441,17 @@ def _register_routes(app):
             }
         )
 
-    @app.route("/wishlist/<username>/master/<int:master_id>")
-    def wishlist_master(username, master_id):
+    @app.route("/wishlist/master/<int:master_id>")
+    def wishlist_master(master_id):
         from discogs_api import DiscogsClient
         from models import MasterRelease, WantlistItem, db
+
+        owner = app.config["OWNER_USERNAME"]
 
         master = MasterRelease.query.get_or_404(master_id)
 
         items = (
-            WantlistItem.query.filter_by(username=username)
+            WantlistItem.query.filter_by(username=owner)
             .join(WantlistItem.release)
             .filter_by(master_release_id=master_id)
             .order_by(WantlistItem.date_added.desc())
@@ -491,6 +462,8 @@ def _register_routes(app):
         client = DiscogsClient()
         for item in items:
             rel = item.release
+            if not rel or not rel.discogs_id:
+                continue
             try:
                 details = client.get_release_details(rel.discogs_id)
                 if details:
@@ -507,26 +480,26 @@ def _register_routes(app):
 
         return render_template(
             "wishlist_master.html",
-            username=username,
             master=master,
             items=items,
         )
 
-    @app.route("/wishlist/<username>/label/<label_name>")
-    def wishlist_label(username, label_name):
+    @app.route("/wishlist/label/<label_name>")
+    def wishlist_label(label_name):
         from collections import defaultdict
 
         from models import MasterRelease, Release, WantlistItem
 
+        owner = app.config["OWNER_USERNAME"]
+
         items = (
-            WantlistItem.query.filter_by(username=username)
+            WantlistItem.query.filter_by(username=owner)
             .join(WantlistItem.release)
             .filter(Release.label.contains(label_name))
             .order_by(WantlistItem.date_added.desc())
             .all()
         )
 
-        # Группировка по master_release_id
         groups = defaultdict(list)
         no_master = []
         for item in items:
@@ -547,7 +520,7 @@ def _register_routes(app):
                     "cover_url": first.cover_url,
                     "count": len(group_items),
                     "year": master.year if master else None,
-                    "url": url_for("wishlist_master", username=username, master_id=mid),
+                    "url": url_for("wishlist_master", master_id=mid),
                     "discogs_id": first.discogs_id,
                 }
             )
@@ -570,7 +543,7 @@ def _register_routes(app):
             "label_releases.html",
             label_name=label_name,
             items=releases,
-            back_url=url_for("wishlist", username=username),
+            back_url=url_for("wishlist"),
             back_text=_t(app, "back_to_list"),
         )
 
@@ -614,43 +587,40 @@ def _register_routes(app):
             back_text=_t(app, "playlist_back"),
         )
 
-    @app.route("/api/wishlist/<username>/colors")
-    def wishlist_colors(username):
+    @app.route("/api/wishlist/colors")
+    def wishlist_colors():
         """Фоновая загрузка обложек + анализ цветов для wantlist."""
         from image_analyzer import cache_covers, get_cached_cover_url, get_dominant_colors
         from models import CachedResult, WantlistItem, db
 
+        owner = app.config["OWNER_USERNAME"]
         force_refresh = request.args.get("refresh", "0") == "1"
 
-        # Проверяем кеш
         colors_cache = CachedResult.query.filter_by(
-            username=username, year=0, key="wishlist_colors"
+            username=owner, year=0, key="wishlist_colors"
         ).first()
         if colors_cache and not force_refresh:
             cached = json.loads(colors_cache.value)
             return jsonify(cached)
 
-        # Собираем URL обложек
-        items = WantlistItem.query.filter_by(username=username).all()
+        items = WantlistItem.query.filter_by(username=owner).all()
         cover_urls = [item.cover_url for item in items if item.cover_url]
 
         if not cover_urls:
             return jsonify({"colors": [], "covers": []})
 
-        # Кешируем обложки на диск и анализируем цвета
         cache_covers(cover_urls)
         dominant_colors = get_dominant_colors(cover_urls)
         local_covers = [get_cached_cover_url(url) for url in cover_urls]
 
         result = {"colors": dominant_colors, "covers": local_covers}
 
-        # Сохраняем в БД-кеш
         if colors_cache:
             colors_cache.value = json.dumps(result)
         else:
             db.session.add(
                 CachedResult(
-                    username=username, year=0, key="wishlist_colors", value=json.dumps(result)
+                    username=owner, year=0, key="wishlist_colors", value=json.dumps(result)
                 )
             )
         db.session.commit()
@@ -907,20 +877,33 @@ def _register_routes(app):
             return jsonify(json.loads(rec.value))
         return jsonify({"status": "idle"})
 
-    @app.route("/compare/<username>")
-    def compare(username):
+    @app.route("/api/sync", methods=["POST"])
+    def sync_start():
+        from tasks import trigger_full_sync
+
+        trigger_full_sync()
+        return jsonify({"status": "started"})
+
+    @app.route("/api/sync/status")
+    def sync_status():
+        from sync_service import get_status
+
+        return jsonify(get_status())
+
+    @app.route("/compare")
+    def compare():
         from models import UserRelease
         from stats_calculator import StatsCalculator
 
-        # Получаем параметры — годы для сравнения
+        owner = app.config["OWNER_USERNAME"]
+
         year1 = request.args.get("year1", type=int)
         year2 = request.args.get("year2", type=int)
 
-        # Список доступных годов
         available_years = sorted(
             {
                 r.year_added
-                for r in UserRelease.query.filter_by(username=username)
+                for r in UserRelease.query.filter_by(username=owner)
                 .with_entities(UserRelease.year_added)
                 .distinct()
             },
@@ -928,25 +911,24 @@ def _register_routes(app):
         )
 
         if not available_years:
-            flash(_t(app, "flash_no_user_data").replace("{username}", username), "warning")
+            flash(_t(app, "flash_no_user_data").replace("{username}", owner), "warning")
             return redirect(url_for("index"))
 
         stats1 = None
         stats2 = None
 
         if year1:
-            releases1 = UserRelease.query.filter_by(username=username, year_added=year1).all()
+            releases1 = UserRelease.query.filter_by(username=owner, year_added=year1).all()
             if releases1:
                 stats1 = StatsCalculator(releases1).get_all_stats()
 
         if year2:
-            releases2 = UserRelease.query.filter_by(username=username, year_added=year2).all()
+            releases2 = UserRelease.query.filter_by(username=owner, year_added=year2).all()
             if releases2:
                 stats2 = StatsCalculator(releases2).get_all_stats()
 
         return render_template(
             "compare.html",
-            username=username,
             available_years=available_years,
             year1=year1,
             year2=year2,

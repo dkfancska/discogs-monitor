@@ -58,29 +58,25 @@
                 {{ _('site_title') }}
             </a>
             <div class="flex items-center gap-4">
-                <a href="{% if username is defined and username %}/wishlist/{{ username }}{% else %}#{% endif %}"
-                   {% if not (username is defined and username) %}onclick="promptWishlist(); return false;"{% endif %}
-                   class="text-sm font-medium dark:text-slate-400 text-gray-500 dark:hover:text-white hover:text-gray-900 transition-colors">
-                    {{ _('nav_wishlist') }}
-                </a>
-                <a href="{{ url_for('playlists') }}"
-                   class="text-sm font-medium dark:text-slate-400 text-gray-500 dark:hover:text-white hover:text-gray-900 transition-colors">
-                    {{ _('nav_playlists') }}
-                </a>
-                <a href="/set-lang/{{ 'en' if current_lang == 'ru' else 'ru' }}"
-                   class="text-sm font-medium dark:text-slate-400 text-gray-500 dark:hover:text-white hover:text-gray-900 transition-colors">
-                    {{ _('lang_switch') }}
-                </a>
-            <button onclick="toggleTheme()" id="themeBtn"
-                    class="p-2 rounded-lg dark:bg-white/5 bg-gray-100 dark:hover:bg-white/10 hover:bg-gray-200 border dark:border-white/10 border-gray-200 transition-all duration-200"
-                    aria-label="Toggle theme">
-                <svg id="themeIconMoon" class="w-5 h-5 dark:text-slate-300 text-gray-600 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
-                </svg>
-                <svg id="themeIconSun" class="w-5 h-5 dark:text-slate-300 text-gray-600 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
-                </svg>
-            </button>
+                <a href="{{ url_for('index') }}" class="text-sm font-medium dark:text-slate-400 text-gray-500 dark:hover:text-white hover:text-gray-900 transition-colors">{{ _('nav_home') }}</a>
+                <a href="{{ url_for('years') }}" class="text-sm font-medium dark:text-slate-400 text-gray-500 dark:hover:text-white hover:text-gray-900 transition-colors">{{ _('nav_years') }}</a>
+                <a href="{{ url_for('wishlist') }}" class="text-sm font-medium dark:text-slate-400 text-gray-500 dark:hover:text-white hover:text-gray-900 transition-colors">{{ _('nav_wishlist') }}</a>
+                <a href="{{ url_for('playlists') }}" class="text-sm font-medium dark:text-slate-400 text-gray-500 dark:hover:text-white hover:text-gray-900 transition-colors">{{ _('nav_playlists') }}</a>
+                {% if last_synced %}
+                <span class="text-xs dark:text-slate-600 text-gray-400 hidden md:inline">{{ _('sync_synced_ago') }} {{ last_synced }}</span>
+                {% endif %}
+                <button id="navSyncBtn" type="button" onclick="navSync()" class="text-sm font-medium dark:text-slate-400 text-gray-500 dark:hover:text-white hover:text-gray-900 transition-colors">{{ _('sync_now') }}</button>
+                <a href="/set-lang/{{ 'en' if current_lang == 'ru' else 'ru' }}" class="text-sm font-medium dark:text-slate-400 text-gray-500 dark:hover:text-white hover:text-gray-900 transition-colors">{{ _('lang_switch') }}</a>
+                <button onclick="toggleTheme()" id="themeBtn"
+                        class="p-2 rounded-lg dark:bg-white/5 bg-gray-100 dark:hover:bg-white/10 hover:bg-gray-200 border dark:border-white/10 border-gray-200 transition-all duration-200"
+                        aria-label="Toggle theme">
+                    <svg id="themeIconMoon" class="w-5 h-5 dark:text-slate-300 text-gray-600 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                    </svg>
+                    <svg id="themeIconSun" class="w-5 h-5 dark:text-slate-300 text-gray-600 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                    </svg>
+                </button>
             </div>
         </div>
     </nav>
@@ -163,9 +159,11 @@
         }
     })();
     document.addEventListener('DOMContentLoaded', _updateThemeButtonLabel);
-    function promptWishlist() {
-        const username = prompt('{{ _("prompt_username") }}');
-        if (username) window.location.href = '/wishlist/' + encodeURIComponent(username);
+    function navSync() {
+        const btn = document.getElementById('navSyncBtn');
+        fetch('/api/sync', { method: 'POST' })
+            .then(() => { if (btn) btn.textContent = '{{ _("sync_running") }}'; })
+            .catch(() => {});
     }
     </script>
 
