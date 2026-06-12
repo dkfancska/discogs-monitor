@@ -17,20 +17,22 @@ _LAST_KEY = "last_synced"
 _STALE_SECONDS = 1800  # 30 мин — после этого "running" считается зависшим
 
 
-def _upsert(key, value):
+def _upsert_cached(username, year, key, value):
     from models import CachedResult, db
 
-    rec = CachedResult.query.filter_by(username=_SYNC_USERNAME, year=_SYNC_YEAR, key=key).first()
+    rec = CachedResult.query.filter_by(username=username, year=year, key=key).first()
     if rec:
         rec.value = value
     else:
-        db.session.add(CachedResult(username=_SYNC_USERNAME, year=_SYNC_YEAR, key=key, value=value))
+        db.session.add(CachedResult(username=username, year=year, key=key, value=value))
     db.session.commit()
 
 
-def _set_status(app, state, step):
+def _set_status(state, step):
     """Записать состояние синка. Вызывать внутри app_context."""
-    _upsert(
+    _upsert_cached(
+        _SYNC_USERNAME,
+        _SYNC_YEAR,
         _STATUS_KEY,
         json.dumps({"state": state, "step": step, "ts": datetime.now(timezone.utc).isoformat()}),
     )
@@ -66,12 +68,13 @@ def run_full_sync(app):
     Идемпотентно по guard'у: если синк уже идёт — выходит.
     """
     with app.app_context():
+        # Guard advisory: рассчитан на один huey-воркер + cron, без БД-блокировки
         if _is_running_fresh():
             logger.info("Синк уже идёт — пропускаем повторный запуск")
             return
 
         owner = app.config["OWNER_USERNAME"]
-        _set_status(app, "running", "start")
+        _set_status("running", "start")
 
         steps = (
             ("collection", _step_collection),
@@ -81,14 +84,16 @@ def run_full_sync(app):
             ("covers_colors", _step_covers_colors),
         )
         for name, fn in steps:
-            _set_status(app, "running", name)
+            _set_status("running", name)
             try:
                 fn(owner)
             except Exception:
                 logger.exception("Шаг синка '%s' завершился с ошибкой", name)
 
-        _upsert(_LAST_KEY, datetime.now(timezone.utc).isoformat())
-        _set_status(app, "done", "done")
+        _upsert_cached(
+            _SYNC_USERNAME, _SYNC_YEAR, _LAST_KEY, datetime.now(timezone.utc).isoformat()
+        )
+        _set_status("done", "done")
         logger.info("Полный синк завершён")
 
 
@@ -131,6 +136,7 @@ def _step_covers_colors(owner):
     if not releases:
         return
 
+    # year=0 — bucket "за всё время" (year_added всегда реальный год, не 0 — коллизии нет)
     by_year = {0: releases}
     for ur in releases:
         by_year.setdefault(ur.year_added, []).append(ur)
@@ -141,17 +147,4 @@ def _step_covers_colors(owner):
             continue
         cache_covers(cover_urls, limit=len(cover_urls))
         colors = get_dominant_colors(cover_urls)
-        _upsert_year_colors(owner, year, colors)
-
-
-def _upsert_year_colors(owner, year, colors):
-    from models import CachedResult, db
-
-    rec = CachedResult.query.filter_by(username=owner, year=year, key="dominant_colors").first()
-    if rec:
-        rec.value = json.dumps(colors)
-    else:
-        db.session.add(
-            CachedResult(username=owner, year=year, key="dominant_colors", value=json.dumps(colors))
-        )
-    db.session.commit()
+        _upsert_cached(owner, year, "dominant_colors", json.dumps(colors))

@@ -63,9 +63,41 @@ def test_run_full_sync_guard_skips_when_running(app):
     import sync_service
 
     with app.app_context():
-        sync_service._set_status(app, "running", "collection")
+        sync_service._set_status("running", "collection")
 
     called = []
     with patch.object(sync_service, "_step_collection", lambda owner: called.append("c")):
         sync_service.run_full_sync(app)
     assert called == []
+
+
+def test_run_full_sync_proceeds_when_running_is_stale(app):
+    """Если 'running' протух (старше _STALE_SECONDS) — синк всё равно запускается."""
+    from datetime import datetime, timedelta, timezone
+
+    import sync_service
+    from models import CachedResult, db
+
+    with app.app_context():
+        old_ts = (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()
+        db.session.add(
+            CachedResult(
+                username="__sync__",
+                year=0,
+                key="sync_status",
+                value=json.dumps({"state": "running", "step": "collection", "ts": old_ts}),
+            )
+        )
+        db.session.commit()
+
+    called = []
+    with (
+        patch.object(sync_service, "_step_collection", lambda owner: called.append("c")),
+        patch.object(sync_service, "_step_wantlist", lambda owner: None),
+        patch.object(sync_service, "_step_prices", lambda owner: None),
+        patch.object(sync_service, "_step_countries", lambda owner: None),
+        patch.object(sync_service, "_step_covers_colors", lambda owner: None),
+    ):
+        sync_service.run_full_sync(app)
+
+    assert called == ["c"]
