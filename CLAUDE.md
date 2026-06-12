@@ -33,6 +33,7 @@ flask db migrate -m "описание"      # новая миграция
 flask db upgrade                    # применить миграции
 flask db current                    # текущая версия
 huey_consumer tasks.huey            # ручной запуск воркера (обычно стартует из app.py)
+flask sync-all                      # последовательный синк коллекции/wantlist/цен/стран/обложек (cron + ручная кнопка)
 ```
 
 ## Архитектура (нетривиальные моменты)
@@ -42,13 +43,13 @@ huey_consumer tasks.huey            # ручной запуск воркера (
 - `Release` — конкретное физическое издание; `discogs_id` nullable (есть искусственные релизы из Spotify). Связь `master_release_id`.
 - `UserRelease` / `WantlistItem` — связи "пользователь ↔ Release" с метаданными (дата добавления, цены, рейтинг). Используют `association_proxy` к Release для обратной совместимости.
 - `SpotifyPlaylist` ←m2m через `PlaylistMaster`→ `MasterRelease` (с `track_names` JSON).
-- `CachedResult` — универсальный key-value кеш (по `username`/`year`/`key`). Спецзначения: `username="__huey__"` для прогресса фоновых задач; `year=0` для агрегатов "всё время".
+- `CachedResult` — универсальный key-value кеш (по `username`/`year`/`key`). Спецзначения: `username="__huey__"` для прогресса фоновых задач; `username="__sync__"` для статуса/времени глобального синка; `year=0` для агрегатов "всё время".
 - `ReleaseImage` — все изображения релиза (lazy-load через `/api/release/<id>/images`).
 
 ### Discogs API клиент (`discogs_api.py`)
 - **Token pool**: round-robin по списку токенов из `DISCOGS_TOKENS` (CSV). Каждый токен — независимый `_TokenBucket` с собственным rate limiter. Адаптируется по заголовкам `X-Discogs-Ratelimit-Remaining` / `X-Discogs-Ratelimit`. Без токена — 25 req/min, с токеном — 60.
 - `sync_collection(username)` — кеширует коллекцию в `UserRelease`+`Release`+`MasterRelease`.
-- `sync_wantlist(username)` — wantlist; обновляет глобальный `_sync_progress` dict (опрашивается через `/api/wishlist/<u>/sync-status`).
+- `sync_wantlist(username)` — wantlist.
 - `sync_countries()` — отдельный проход т.к. `country` нет в basic_information, нужен `/releases/{id}`.
 - `_clean_title_for_search` — режет (Deluxe/Special/Remastered/...) для матчинга.
 
@@ -79,12 +80,20 @@ huey_consumer tasks.huey            # ручной запуск воркера (
 
 ## Data Flow
 
-### Discogs stats
-1. `/stats/<username>/<year>` → `sync_collection` (rate-limited, кеш в БД)
-2. Подгружаются `prices` + `countries` (отдельные проходы, флаги в `CachedResult`)
-3. `StatsCalculator(releases).get_all_stats()` → метрики
-4. `image_analyzer.get_dominant_colors()` → цвета (кеш в `CachedResult`)
-5. Рендер `stats.html`
+### Витрина (single-user, read-only)
+- Владелец задаётся `Config.OWNER_USERNAME`; роуты без username, только читают кеш.
+- `/` — витрина (сетка обложек + счётчики), `/years` — список лет, `/year/<year>` — дашборд (year=0 = всё время), `/wishlist`, `/compare` (скрыт из навигации).
+- На каждом роуте: `StatsCalculator(releases).get_all_stats()` → метрики; `image_analyzer.get_dominant_colors()` → цвета (кеш в `CachedResult`); рендер шаблона. Синхронизация с Discogs на запрос **не происходит**.
+
+### Периодическая синхронизация (cron)
+- `sync_service.run_full_sync(app)` — последовательный pipeline: collection → wantlist → prices → countries → covers/colors. Каждый шаг изолирован (ошибка не прерывает остальные). Guard-флаг предотвращает перекрывающиеся запуски (застрявший синк старше 2 ч считается упавшим и сбрасывается).
+- Запуск по cron: `flask sync-all` (дважды в сутки рекомендуется). Или вручную через кнопку навбара → POST `/api/sync`; статус GET `/api/sync/status`.
+- Отметки `last_synced` / `sync_status` хранятся в `CachedResult` (username=`"__sync__"`, year=0).
+
+Пример crontab:
+```
+0 3,15 * * * cd /path/to/DiscogsWrapper && /path/to/venv/bin/flask sync-all >> sync.log 2>&1
+```
 
 ### Spotify playlist → vinyl
 1. POST `/playlists` с URL → `spotify_api.sync_playlist` → `MasterRelease` + `PlaylistMaster`
