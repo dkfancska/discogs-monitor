@@ -411,6 +411,7 @@ def _register_routes(app):
             master_groups.append(
                 {
                     "master_id": mid,
+                    "discogs_id": first.discogs_id,
                     "title": master.title if master else first.title,
                     "artist": master.artist if master else first.artist,
                     "cover_url": first.cover_url,
@@ -461,6 +462,8 @@ def _register_routes(app):
         client = DiscogsClient()
         for item in items:
             rel = item.release
+            if not rel or not rel.discogs_id:
+                continue
             try:
                 details = client.get_release_details(rel.discogs_id)
                 if details:

@@ -99,3 +99,33 @@ def test_wishlist_data_api(client, app):
     resp = client.get("/api/wishlist/data")
     assert resp.status_code == 200
     assert resp.get_json()["total_count"] == 1
+
+
+def test_wishlist_groups_by_master(client, app):
+    from datetime import datetime
+
+    from models import MasterRelease, Release, WantlistItem, db
+
+    with app.app_context():
+        master = MasterRelease(discogs_master_id=777, title="M", artist="MA", year=2001)
+        db.session.add(master)
+        db.session.flush()
+        rel = Release(
+            discogs_id=70,
+            title="M",
+            artist="MA",
+            cover_url="https://example.com/c.jpg",
+            genres='["Rock"]',
+            label="L",
+            master_release_id=master.id,
+        )
+        db.session.add(rel)
+        db.session.flush()
+        db.session.add(
+            WantlistItem(username="testowner", release_id=rel.id, date_added=datetime(2024, 1, 1))
+        )
+        db.session.commit()
+
+    resp = client.get("/wishlist")
+    assert resp.status_code == 200
+    assert "/wishlist/master/" in resp.get_data(as_text=True)
