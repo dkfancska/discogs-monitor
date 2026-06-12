@@ -48,3 +48,20 @@ def test_year_stats_all_time(client, app):
 def test_year_stats_empty_redirects(client):
     resp = client.get("/year/1999")
     assert resp.status_code in (302, 303)
+
+
+def test_index_shows_counters(client, app):
+    with app.app_context():
+        seed_release(discogs_id=1, artist="A", genres='["Rock"]')
+        seed_release(discogs_id=2, artist="B", genres='["Jazz"]')
+    resp = client.get("/")
+    assert resp.status_code == 200
+    body = resp.get_data(as_text=True)
+    assert "stat-records" in body
+    assert ">2<" in body
+
+
+def test_index_empty_state_hint(client):
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert "sync-empty" in resp.get_data(as_text=True)

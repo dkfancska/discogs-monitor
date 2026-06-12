@@ -226,7 +226,44 @@ def _register_routes(app):
 
     @app.route("/")
     def index():
-        return render_template("index.html")
+        from image_analyzer import get_cached_cover_url
+        from models import UserRelease
+
+        owner = app.config["OWNER_USERNAME"]
+        releases = (
+            UserRelease.query.filter_by(username=owner)
+            .order_by(UserRelease.date_added.desc())
+            .all()
+        )
+
+        records = len(releases)
+        artists = len({r.artist for r in releases if r.artist})
+        genre_set = set()
+        for r in releases:
+            try:
+                genre_set.update(json.loads(r.genres) if r.genres else [])
+            except (json.JSONDecodeError, TypeError):
+                pass
+        genres = len(genre_set)
+
+        covers = [
+            {
+                "discogs_id": r.discogs_id,
+                "title": r.title,
+                "artist": r.artist,
+                "cover_url": get_cached_cover_url(r.cover_url),
+            }
+            for r in releases
+            if r.cover_url
+        ]
+
+        return render_template(
+            "index.html",
+            records=records,
+            artists=artists,
+            genres=genres,
+            covers=covers,
+        )
 
     @app.route("/year/<int:year>")
     def year_stats(year):
