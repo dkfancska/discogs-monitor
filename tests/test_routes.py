@@ -108,6 +108,14 @@ def test_compare_renders(client, app):
     assert resp.status_code == 200
 
 
+def test_navbar_has_tabs(client):
+    body = client.get("/").get_data(as_text=True)
+    assert "/years" in body
+    assert "/wishlist" in body
+    assert "/playlists" in body
+    assert 'id="navSyncBtn"' in body
+
+
 def test_wishlist_groups_by_master(client, app):
     from datetime import datetime
 

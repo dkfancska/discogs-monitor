@@ -45,7 +45,7 @@
     <span class="dark:text-slate-700 text-gray-200 mx-1">|</span>
     {% endif %}
 
-    <button onclick="fetch('/api/sync',{method:'POST'}).then(()=>alert('{{ _('sync_running') }}'))"
+    <button type="button" onclick="navSync()"
             class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium dark:text-amber-400 text-amber-600 dark:bg-amber-500/10 bg-amber-50 border dark:border-amber-500/20 border-amber-200 transition-all duration-200">
         {{ _('sync_now') }}
     </button>

@@ -7,7 +7,7 @@
 <div id="sync-empty" class="max-w-md mx-auto text-center py-24" data-aos="fade-up">
     <h1 class="text-3xl font-extrabold dark:text-white text-gray-900 mb-3">{{ _('sync_empty_title') }}</h1>
     <p class="dark:text-slate-400 text-gray-500 mb-6">{{ _('sync_empty_hint') }}</p>
-    <button type="button" onclick="fetch('/api/sync',{method:'POST'}).then(()=>alert({{ _('sync_running') | tojson }})).catch(()=>{})"
+    <button type="button" onclick="navSync()"
             class="px-6 py-3 rounded-xl font-semibold text-white bg-gradient-to-r from-violet-500 to-cyan-500 hover:opacity-90 shadow-lg shadow-violet-500/20 transition-all">
         {{ _('sync_now') }}
     </button>
