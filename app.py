@@ -133,6 +133,7 @@ def create_app(config_class=Config):
     Migrate(app, db)
 
     # Регистрация маршрутов и обработчиков ошибок
+    _register_cli(app)
     _register_routes(app)
     _register_error_handlers(app)
 
@@ -197,6 +198,19 @@ def _get_last_synced_human():
     if hours < 24:
         return f"{hours} ч назад"
     return f"{hours // 24} дн назад"
+
+
+def _register_cli(app):
+    """CLI-команды приложения."""
+
+    @app.cli.command("sync-all")
+    def sync_all():
+        """Полный последовательный синк данных владельца (для cron)."""
+        from sync_service import run_full_sync
+
+        logger.info("Запуск flask sync-all для %s", app.config.get("OWNER_USERNAME"))
+        run_full_sync(app)
+        logger.info("flask sync-all завершён")
 
 
 def _register_routes(app):

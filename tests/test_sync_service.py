@@ -101,3 +101,14 @@ def test_run_full_sync_proceeds_when_running_is_stale(app):
         sync_service.run_full_sync(app)
 
     assert called == ["c"]
+
+
+def test_cli_sync_all_invokes_pipeline(app):
+    """Команда `flask sync-all` вызывает run_full_sync."""
+    from unittest.mock import patch
+
+    runner = app.test_cli_runner()
+    with patch("sync_service.run_full_sync") as mock_run:
+        result = runner.invoke(args=["sync-all"])
+    assert result.exit_code == 0
+    assert mock_run.called
