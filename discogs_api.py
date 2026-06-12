@@ -17,9 +17,6 @@ logger = logging.getLogger(__name__)
 # Базовый URL Discogs API
 BASE_URL = "https://api.discogs.com"
 
-# Прогресс синхронизации wantlist по username
-_sync_progress = {}
-
 # Убирает (Deluxe Edition), (Special Edition) и подобное из названия для поиска
 _EDITION_SUFFIX_RE = re.compile(
     r"\s*\([^)]*(?:deluxe|special|remastered?|expanded|anniversary|bonus|limited|collector)[^)]*\)\s*",
@@ -33,11 +30,6 @@ def _clean_title_for_search(title):
         return title
     cleaned = _EDITION_SUFFIX_RE.sub(" ", title)
     return " ".join(cleaned.split()).strip()
-
-
-def get_sync_progress(username):
-    """Возвращает текущий прогресс синхронизации wantlist."""
-    return _sync_progress.get(username, {"status": "idle"})
 
 
 # ---------------------------------------------------------------------------
@@ -456,16 +448,10 @@ def sync_wantlist(username, force_refresh=False):
             logger.info("Найдено %d кешированных want-элементов для %s", cached_count, username)
             return cached_count
 
-    _sync_progress[username] = {"status": "syncing", "current": 0, "total": 0}
-
     client = DiscogsClient()
     raw_wants = client.get_all_wantlist(username)
     if raw_wants is None:
-        _sync_progress[username] = {"status": "error", "message": "Не удалось загрузить wantlist"}
         return None
-
-    total = len(raw_wants)
-    _sync_progress[username] = {"status": "syncing", "current": 0, "total": total}
 
     if force_refresh:
         WantlistItem.query.filter_by(username=username).delete()
@@ -473,8 +459,7 @@ def sync_wantlist(username, force_refresh=False):
 
     count = 0
     with db.session.no_autoflush:
-        for idx, item in enumerate(raw_wants):
-            _sync_progress[username] = {"status": "syncing", "current": idx + 1, "total": total}
+        for item in raw_wants:
             release_obj, wantlist_obj, master_id = parse_wantlist_item(item, username)
 
             existing_release = Release.query.filter_by(discogs_id=release_obj.discogs_id).first()
@@ -531,7 +516,6 @@ def sync_wantlist(username, force_refresh=False):
 
     db.session.commit()
     logger.info("Сохранено %d новых want-элементов для %s", count, username)
-    _sync_progress[username] = {"status": "done", "count": count}
     return count
 
 

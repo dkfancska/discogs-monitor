@@ -1,31 +1,14 @@
 {
-    "site_title": "Discogs Year in Review",
-    "nav_wishlist": "Wishlist",
-    "footer_text": "Discogs Year in Review &mdash; анализ вашей коллекции",
-    "prompt_username": "Введи Discogs username:",
-
-    "hero_subtitle": "Discogs Year in Review",
-    "hero_title_line1": "Твой год",
-    "hero_title_line2": "в музыке",
-    "label_username": "Username",
-    "placeholder_username": "Введи свой Discogs username",
-    "label_year": "Год",
-    "option_select_year": "Выбери год",
-    "option_all_time": "За всё время",
-    "btn_show_stats": "Показать статистику",
-    "btn_wishlist": "Wishlist",
-    "alert_enter_username": "Введи username",
-
+    "site_title": "My collection",
+    "nav_wishlist": "Список желаний",
+    "footer_text": "",
     "all_collection": "Вся коллекция",
     "users_year_in_music": "year in music",
     "albums_in_collection": "альбомов в коллекции",
     "albums_added": "альбомов добавлено",
     "all_time": "Всё время",
-    "btn_refresh": "Обновить",
-    "refresh_confirm": "Принудительное обновление перезагрузит данные из Discogs API. Это может занять несколько минут. Продолжить?",
     "btn_compare_years": "Сравнить годы",
     "btn_back": "Назад",
-
     "section_the_numbers": "The Numbers",
     "stat_releases": "Релизов",
     "stat_days_streak": "Дней подряд",
@@ -34,57 +17,46 @@
     "stat_releases_count": "релизов",
     "stat_top_genre": "Топ жанр",
     "stat_top_format": "Топ формат",
-
     "section_first_and_last": "Первый и последний",
     "year_started_with": "Год начался с",
     "year_ended_with": "Год закончился с",
     "cover_alt": "Обложка",
-
     "section_month_by_month": "Month by Month",
     "month_by_month_title": "My Journey Through the Year",
     "biggest_month_text_before": "was my biggest month with",
     "biggest_month_text_after": "albums.",
-
     "section_timeline": "Timeline",
     "timeline_title": "Добавления по месяцам",
     "chart_added": "Добавлено",
-
     "section_tastes": "Вкусы",
     "tastes_title": "Жанры и форматы",
     "top_genres": "Топ жанров",
     "formats": "Форматы",
     "pcs": "шт.",
-
     "section_most_collected": "Most Collected",
     "most_collected_title": "My Top Artists",
     "albums_count": "альбомов",
-
     "section_favorites": "Фавориты",
     "favorites_title": "Артисты и лейблы",
     "top10_artists": "Топ-10 артистов",
     "top10_labels": "Топ-10 лейблов",
     "chart_releases": "Релизов",
-
     "section_decades": "Десятилетия",
     "decades_title": "По десятилетиям выпуска",
-
     "section_habits": "Привычки",
     "habits_title": "Активность по дням",
     "most_active_day": "Самый активный день",
     "section_geography": "География",
     "geography_title": "Страны происхождения",
-
     "section_rarity": "Редкость",
     "rarity_title": "Самая редкая находка",
     "copies_in_discogs": "копий в Discogs",
-
     "section_vintage": "Винтаж",
     "vintage_title": "Винтажность коллекции",
     "stat_avg_year": "Средний год",
     "stat_median_year": "Медианный",
     "stat_oldest": "Самый старый",
     "stat_newest": "Самый новый",
-
     "section_prices": "Стоимость",
     "prices_title": "Рыночная стоимость",
     "stat_spent": "Потрачено",
@@ -92,18 +64,14 @@
     "stat_median": "Медиана",
     "most_expensive": "Самый дорогой",
     "cheapest": "Самый дешёвый",
-
     "section_palette": "Палитра",
     "palette_title": "Цвета вашей коллекции",
     "palette_hint": "Доминирующие цвета обложек — кликни чтобы скопировать hex",
     "palette_copied": "Скопировано!",
-
     "section_albums_by_month": "Albums by Month",
     "albums_count_label": "альбомов",
-
     "section_collection": "Коллекция",
     "collection_covers_title": "Обложки года",
-
     "compare_title": "Сравнение лет",
     "label_year1": "Год 1",
     "label_year2": "Год 2",
@@ -122,16 +90,10 @@
     "detailed_for": "Подробно за",
     "select_both_years": "Выберите оба года для сравнения.",
     "btn_home": "На главную",
-
     "error_title": "Ошибка",
     "error_page_not_found": "Страница не найдена",
     "error_internal": "Внутренняя ошибка сервера",
-
     "wishlist_label": "Wishlist",
-    "sync_wishlist": "Синхронизация вишлиста...",
-    "sync_progress": "Синхронизация...",
-    "sync_loading": "Загрузка списка из Discogs...",
-    "sync_done": "Готово! Загрузка страницы...",
     "releases_in_wishlist": "релизов в списке желаний",
     "release_in_wishlist": "релиз в списке желаний",
     "search_placeholder": "Поиск по названию или исполнителю...",
@@ -146,7 +108,6 @@
     "variant_2_4": "варианта",
     "variant_5plus": "вариантов",
     "no_master_release": "Без мастер-релиза",
-
     "release_variants": "Варианты релиза",
     "back_to_list": "Назад к списку",
     "label_format": "Формат",
@@ -163,17 +124,8 @@
     "marketplace": "Маркетплейс",
     "no_variants": "Нет вариантов для этого мастер-релиза",
     "days_suffix": "дн.",
-
-    "flash_error_loading": "Ошибка при загрузке данных из Discogs API",
-    "flash_no_collection": "Не удалось загрузить коллекцию для пользователя",
-    "flash_no_data_for_period": "Нет данных",
-    "flash_no_data_all_time": "за всё время",
-    "flash_no_data_for_year": "за {year} год",
-    "flash_no_data_for_user": "для пользователя",
-    "flash_wantlist_empty": "Wantlist пуст для пользователя",
     "flash_no_user_data": "Нет данных для пользователя {username}. Сначала загрузите статистику.",
     "sync_error": "Ошибка синхронизации",
-
     "nav_playlists": "Плейлисты",
     "playlists_title": "Spotify → Vinyl",
     "playlist_url_placeholder": "Вставьте ссылку на Spotify-плейлист",
@@ -200,12 +152,9 @@
     "playlist_stat_no_vinyl": "Без винила",
     "playlist_refresh_vinyl": "Обновить винилы",
     "playlist_refreshing": "Обновление...",
-
     "label_releases_title": "Релизы лейбла",
     "label_releases_count": "релизов",
-
     "lang_switch": "EN",
-
     "nav_home": "Главная",
     "nav_years": "Итоги года",
     "stat_records": "Пластинок",
@@ -219,6 +168,5 @@
     "sync_synced_ago": "обновлено",
     "sync_running": "Синхронизация…",
     "sync_empty_title": "Данные ещё не синхронизированы",
-    "sync_empty_hint": "Запустите синхронизацию, чтобы загрузить коллекцию.",
-    "empty_no_releases": "Нет релизов для отображения"
+    "sync_empty_hint": "Запустите синхронизацию, чтобы загрузить коллекцию."
 }

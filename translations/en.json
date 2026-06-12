@@ -2,30 +2,13 @@
     "site_title": "Discogs Year in Review",
     "nav_wishlist": "Wishlist",
     "footer_text": "Discogs Year in Review &mdash; your collection analysis",
-    "prompt_username": "Enter Discogs username:",
-
-    "hero_subtitle": "Discogs Year in Review",
-    "hero_title_line1": "Your year",
-    "hero_title_line2": "in music",
-    "label_username": "Username",
-    "placeholder_username": "Enter your Discogs username",
-    "label_year": "Year",
-    "option_select_year": "Select year",
-    "option_all_time": "All time",
-    "btn_show_stats": "Show stats",
-    "btn_wishlist": "Wishlist",
-    "alert_enter_username": "Enter username",
-
     "all_collection": "Full collection",
     "users_year_in_music": "year in music",
     "albums_in_collection": "albums in collection",
     "albums_added": "albums added",
     "all_time": "All time",
-    "btn_refresh": "Refresh",
-    "refresh_confirm": "Force refresh will reload data from Discogs API. This may take several minutes. Continue?",
     "btn_compare_years": "Compare years",
     "btn_back": "Back",
-
     "section_the_numbers": "The Numbers",
     "stat_releases": "Releases",
     "stat_days_streak": "Days in a row",
@@ -34,57 +17,46 @@
     "stat_releases_count": "releases",
     "stat_top_genre": "Top genre",
     "stat_top_format": "Top format",
-
     "section_first_and_last": "First and Last",
     "year_started_with": "Year started with",
     "year_ended_with": "Year ended with",
     "cover_alt": "Cover",
-
     "section_month_by_month": "Month by Month",
     "month_by_month_title": "My Journey Through the Year",
     "biggest_month_text_before": "was my biggest month with",
     "biggest_month_text_after": "albums.",
-
     "section_timeline": "Timeline",
     "timeline_title": "Albums added by month",
     "chart_added": "Added",
-
     "section_tastes": "Tastes",
     "tastes_title": "Genres and Formats",
     "top_genres": "Top genres",
     "formats": "Formats",
     "pcs": "pcs.",
-
     "section_most_collected": "Most Collected",
     "most_collected_title": "My Top Artists",
     "albums_count": "albums",
-
     "section_favorites": "Favorites",
     "favorites_title": "Artists and Labels",
     "top10_artists": "Top 10 artists",
     "top10_labels": "Top 10 labels",
     "chart_releases": "Releases",
-
     "section_decades": "Decades",
     "decades_title": "By release decade",
-
     "section_habits": "Habits",
     "habits_title": "Activity by day",
     "most_active_day": "Most active day",
     "section_geography": "Geography",
     "geography_title": "Countries of origin",
-
     "section_rarity": "Rarity",
     "rarity_title": "Rarest find",
     "copies_in_discogs": "copies on Discogs",
-
     "section_vintage": "Vintage",
     "vintage_title": "Collection vintage",
     "stat_avg_year": "Average year",
     "stat_median_year": "Median",
     "stat_oldest": "Oldest",
     "stat_newest": "Newest",
-
     "section_prices": "Value",
     "prices_title": "Market value",
     "stat_spent": "Spent",
@@ -92,18 +64,14 @@
     "stat_median": "Median",
     "most_expensive": "Most expensive",
     "cheapest": "Cheapest",
-
     "section_palette": "Palette",
     "palette_title": "Your collection colors",
     "palette_hint": "Dominant cover colors — click to copy hex",
     "palette_copied": "Copied!",
-
     "section_albums_by_month": "Albums by Month",
     "albums_count_label": "albums",
-
     "section_collection": "Collection",
     "collection_covers_title": "Covers of the year",
-
     "compare_title": "Year comparison",
     "label_year1": "Year 1",
     "label_year2": "Year 2",
@@ -122,16 +90,10 @@
     "detailed_for": "Details for",
     "select_both_years": "Select both years to compare.",
     "btn_home": "Home",
-
     "error_title": "Error",
     "error_page_not_found": "Page not found",
     "error_internal": "Internal server error",
-
     "wishlist_label": "Wishlist",
-    "sync_wishlist": "Syncing wishlist...",
-    "sync_progress": "Syncing...",
-    "sync_loading": "Loading list from Discogs...",
-    "sync_done": "Done! Loading page...",
     "releases_in_wishlist": "releases in wishlist",
     "release_in_wishlist": "release in wishlist",
     "search_placeholder": "Search by title or artist...",
@@ -146,7 +108,6 @@
     "variant_2_4": "variants",
     "variant_5plus": "variants",
     "no_master_release": "No master release",
-
     "release_variants": "Release variants",
     "back_to_list": "Back to list",
     "label_format": "Format",
@@ -163,17 +124,8 @@
     "marketplace": "Marketplace",
     "no_variants": "No variants for this master release",
     "days_suffix": "d.",
-
-    "flash_error_loading": "Error loading data from Discogs API",
-    "flash_no_collection": "Could not load collection for user",
-    "flash_no_data_for_period": "No data",
-    "flash_no_data_all_time": "for all time",
-    "flash_no_data_for_year": "for year {year}",
-    "flash_no_data_for_user": "for user",
-    "flash_wantlist_empty": "Wantlist is empty for user",
     "flash_no_user_data": "No data for user {username}. Load stats first.",
     "sync_error": "Sync error",
-
     "nav_playlists": "Playlists",
     "playlists_title": "Spotify → Vinyl",
     "playlist_url_placeholder": "Paste Spotify playlist link",
@@ -200,12 +152,9 @@
     "playlist_stat_no_vinyl": "No vinyl",
     "playlist_refresh_vinyl": "Refresh vinyl",
     "playlist_refreshing": "Refreshing...",
-
     "label_releases_title": "Label releases",
     "label_releases_count": "releases",
-
     "lang_switch": "RU",
-
     "nav_home": "Home",
     "nav_years": "Year in review",
     "stat_records": "Records",
@@ -219,6 +168,5 @@
     "sync_synced_ago": "updated",
     "sync_running": "Syncing…",
     "sync_empty_title": "Data not synced yet",
-    "sync_empty_hint": "Run a sync to load your collection.",
-    "empty_no_releases": "No releases to show"
+    "sync_empty_hint": "Run a sync to load your collection."
 }
